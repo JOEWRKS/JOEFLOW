@@ -2,6 +2,37 @@
 
 프로그램 릴리스 기록입니다. State, schema, action contract, semantic-review 같은 런타임 identity는 프로그램 버전과 별도로 호환성을 관리합니다.
 
+## 2.0.3 후보 (미게시) — 실제 프로젝트 사후 검토 결함 수정
+
+게시하지 않았습니다(VERSION은 2.0.2, 태그·릴리스·설치 없음). 입력은 한 실제 프로젝트의 사후 검토가 찾은 JOEFLOW 결함 7개입니다. 그 프로젝트 기록은 비공개라 저장소에 넣지 않았고, 재현 시험 `tests/test_atelier_postmortem_203.py`는 로컬 폴더 `tests/fixtures/local/`(gitignore)가 없으면 이유를 밝혀 건너뜁니다. 같은 장치의 합성 시험 `tests/test_postmortem_mechanisms_203.py`는 항상 돕니다. 기록은 [evals/atelier-postmortem-20261213/report.md](evals/atelier-postmortem-20261213/report.md)에 있습니다.
+
+**바뀐 것**
+
+- (1) FREEZE 일관성 검사 `scripts/freeze_checks.py`가 세 가지를 찾습니다.
+  - STATE 전이표와 흐름·규칙·AC 문장의 "X로 남는다" 모순, 그리고 도달할 수 없는 상태.
+  - 사용자가 정하지 않은 돈·상태 기본값: 시간·금액·횟수 값, 재고 차감 시점, 자동 취소·환불·만료.
+  - 사용자 결정문에 들어간 에이전트 세부(`agent_detail_in_user_statement`).
+  - 발견이 있으면 다음이 모두 막힙니다: `validate_closure`(closed false), `check_approval`·`record_approval`, `open_revision --status READY_FOR_REVIEW`, downstream 진입점 `compile_downstream_v2`·`audit_downstream_v2`·`verify_runtime_v2`(`FREEZE_CHECK_FINDINGS`).
+- (2) 결정에 선택 필드 `agent_proposed_defaults`를 두었습니다. 사용자 결정에만 둘 수 있고, 돈·상태 값은 거절합니다.
+  - 승인 매니페스트가 따로 나열합니다. 키는 비어 있지 않을 때만 생기므로 기존 digest는 바뀌지 않습니다.
+  - 보호 코어(스키마·`state_validation_v2`·`approval_v2`)와 `grill_v2` 필드 목록을 바꿨고 `PROTECTED_CORE_BLOBS` 해시를 갱신했습니다. 사용자 승인 사항입니다.
+- (3) `new_records.py user-decision --state`가 영향받는 표면에 결정을 연결하고, Core boundary 칸을 제시하며(`coverage_offer`), `--bind`로 묶습니다. `state_builders._binds`가 state 칸의 `authority_bindings`를 읽지 못하던 잠복 결함도 고쳤습니다.
+- (4) Git Bash: `C:/Program Files/Git/...`로 바뀐 포인터를 되돌리고 슬래시 없는 포인터도 받습니다. `MSYS_NO_PATHCONV=1`일 때 `/d/...` 파일 인자를 스크립트가 직접 변환합니다.
+- (5) 투영:
+  - `update_projection.py`가 제목 줄 revision을 고칩니다.
+  - 승인 이력 줄을 생성합니다. APPROVALS 블록이 없어도, 문서의 목록 순서에 맞춰 넣습니다.
+  - 바뀐 레코드를 다시 말하는 본문 줄을 `restating_lines`로 나열하고, 줄마다 레코드가 새로 얻은 문구(`records_now_say`)를 붙입니다.
+  - `projection_check.py`는 승인된 revision을 "승인 대기"라고 부르는 문장을 찾습니다.
+  - 새 `render_check.py` 영수증이 없거나 낡았으면 종료 코드 3과 `delivery_complete: false`를 냅니다. 사용자 승인 사항입니다.
+- (6) `new_records.py refine`: 화면을 보고 고른 시각 조정 하나를 명령 하나로 기록합니다.
+  - 질문·VISUAL_REFINEMENT 결정·표면 연결·칸 자동 묶음(`auto_bound`)·문구 수정을 한 번에 합니다.
+  - 돈·상태 값, 위험 플래그, 되돌리기 어려운 변경은 거절합니다.
+  - 기본 materiality는 MATERIAL이어서 사용자 결정과 승인이 필요합니다. 사용자 승인 사항입니다.
+  - 그 밖에 `check_approval.py`의 `present_to_user`, 승인 전 코드 기록 `mark_code_ahead.py`, 그리고 `approval_status` 요약의 "Code is ahead of approval"이 생겼습니다.
+- (7) 출력에 증명하지 않는 것을 적습니다: `validate_closure`의 `proves`·`does_not_prove`, `freeze_checks.limits`, `projection_check`의 `checks_performed`·`not_checked`.
+
+**확인되지 않은 것·한계**는 기록 보고서의 "남은 문제" 절에 있습니다.
+
 ## 2.0.2 — 2026-11-26
 
 게시: 사용자 승인("추천대로 게시", 2026-11-26, 부모 세션이 직접 받음) 뒤 태그 v2.0.2, GitHub Release, 개인 설치 overlay 갱신([install_2_0_2.py](evals/v2.0.2-tests-20261126/install_2_0_2.py), 기록 [PERSONAL_INSTALL_RECORD.md](evals/joeflow-u1-personal-install/PERSONAL_INSTALL_RECORD.md)). 릴리스 노트 [release-notes-v2.0.2.md](evals/v2.0.2-tests-20261126/release-notes-v2.0.2.md). 하위 세션이 대신 내린 결정 6건(아래)은 사용자가 같은 답으로 확정했습니다.

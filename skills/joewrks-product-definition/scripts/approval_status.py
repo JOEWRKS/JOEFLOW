@@ -8,7 +8,7 @@ import sys
 
 from approval_v2 import compute_approval_manifest
 from cli_output import use_utf8_stdio
-from project_pin import read_project, version_report
+from project_pin import code_ahead_report, read_project, version_report
 from state_validation import load_state
 
 
@@ -46,9 +46,12 @@ def approval_status(state: dict[str, object]) -> dict[str, object]:
         pending = list(range((last_approved or 0) + 1, revision + 1))
 
     pending_changes = None
+    unapproved_decisions: list[str] = []
     if pending:
         try:
             manifest = compute_approval_manifest(state)
+            unapproved_decisions = sorted({row["id"] for name in ("added", "changed") for row in manifest[name]
+                                           if str(row.get("id", "")).startswith("DEC-")})
             pending_changes = {
                 "from_revision": manifest["from_revision"],
                 "to_revision": manifest["to_revision"],
@@ -79,6 +82,7 @@ def approval_status(state: dict[str, object]) -> dict[str, object]:
         "pending_revisions": pending,
         "pending_changes": pending_changes,
         "revisions_without_own_approval": skipped,
+        "unapproved_decisions": unapproved_decisions,
         "summary": summary,
     }
 
@@ -101,6 +105,14 @@ def main(argv: list[str]) -> int:
             entry for entry in approvals
             if isinstance(entry, dict) and entry.get("revision") == report["approved_revision"]
         ]
+    ahead = code_ahead_report(argv[1], report["last_approved_revision"])
+    if ahead:
+        report["code_ahead_of_approval"] = ahead
+        open_entries = [entry for entry in ahead if entry["standing"] == "AHEAD"]
+        if open_entries:
+            report["summary"] += (" Code is ahead of approval: " + "; ".join(
+                f"rev {entry.get('revision')} {', '.join(entry.get('decisions') or [])} ({entry.get('what')})"
+                for entry in open_entries) + ".")
     _write(report)
     return 0
 

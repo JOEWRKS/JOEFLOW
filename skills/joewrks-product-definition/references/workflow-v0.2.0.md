@@ -37,6 +37,12 @@ When the last open question of a surface is answered, an `OPEN` material surface
 
 Every material resolution keeps exact provenance through evidence, unknowns, decisions, and affected canonical authority. AI autonomy is limited to non-material, local, safely reversible details.
 
+**A new question answered in the same revision** (`new_records.py --state STATE --patch PATCH user-decision ...`) gets the same surface work as `resolve` (2.0.3): the decision is added to the `decision_refs` of every surface in `--affects` and of `--surface`, and when the decision is MATERIAL and no coverage cell binds it the report's `coverage_offer` names the Core boundary cells of those surfaces' requirements; rerun with `--bind coverage[REQ-…].cells.boundary` (or bind it yourself) so READY_FOR_REVIEW does not stop at `orphan_material_authority`. Without `--state` the report says the surfaces were not linked.
+
+**Details you propose inside the user's decision.** When the user chooses the direction and you fill in the unstated details (a breakpoint, how a menu closes, focus order), record each with `--agent-default "LABEL=STATEMENT"` on `user-decision`, `resolve` or `refine`. They go into the decision's `agent_proposed_defaults`, are not written into the decision statement as if the user had said them (the builders refuse a statement that contains a number or quoted phrase only an `--agent-default` names, and FREEZE reports one as `agent_detail_in_user_statement`), and the Approval Manifest lists them apart (`agent_proposed_defaults`); `check_approval.py` returns them under `present_to_user`, and the approval request shows each one as "agent proposal, confirmed by your approval". The user's approval of that Manifest is what confirms them.
+
+**Money and state defaults are the user's.** A duration, amount or count in a sentence about payment, refund, stock, cancellation, expiry or deletion, the moment stock is taken or released, and any automatic cancel/refund/expiry are never agent defaults: `--agent-default` refuses them, and FREEZE refuses a record that states one no user decision (or the user's own intent evidence) states. Ask them as questions while CLOSE is open — "미결제 예약은 얼마 뒤 자동으로 만료하나요?", "재고는 예약할 때 빼나요, 결제가 끝났을 때 빼나요?" — and put the chosen value in the decision.
+
 Questions about how the user experiences the product (first use, input mechanics, what fits on the smallest screen) are product choices like any other; do not let data and computation questions crowd them out.
 
 ## FREEZE — bind claims to exact authority
@@ -54,6 +60,16 @@ python <skill-directory>/scripts/build_approval_manifest.py STATE_JSON
 ```
 
 Do not set a persistent `PYTHONPATH`.
+
+**Git Bash (MSYS) on Windows.** Git Bash rewrites arguments that start with `/`: a JSON pointer `/conditions/0` reaches Python as `C:/Program Files/Git/conditions/0`, and `#/x` is rewritten too. The builders recover such a pointer and also accept it without the leading slash (`edit STATE-001 --set conditions/0 "…"`). Do not `export MSYS_NO_PATHCONV=1`: it also stops `/d/...` paths from converting (`python /d/.../open_revision.py` then fails before any JOEFLOW code runs). Call scripts by `D:/...` paths, or put `MSYS_NO_PATHCONV=1` in front of one command only. With it set, file arguments such as `--state /d/x/state.json` are converted by the scripts themselves.
+
+**FREEZE consistency checks (2.0.3).** `validate_closure.py` (and so `check_approval.py` / `record_approval.py`), `open_revision.py --status READY_FOR_REVIEW`, and the downstream entry points (`compile_downstream_v2.py`, `audit_downstream_v2.py`, `verify_runtime_v2.py`, which refuse with `FREEZE_CHECK_FINDINGS`) also run `scripts/freeze_checks.py`; a finding keeps `closed` false and refuses the step:
+
+- `stay_contradicts_transition` — a FLOW/AC/RULE/SCR/REQ/DATA/INT sentence keeps the object in state X on an event ("실패하면 예약은 확인 대기로 남고") while a STATE record's table moves X to a state named by that event ("확인 대기→확인 실패"); `transition_state_not_enumerated`, `unreachable_state`; `unparsed_transition_text` when a STATE record speaks of transitions but has no table the check can read. Write transitions as `허용 전이: A→B|C; B→D` in one condition and list the states as "… A, B, C 중 하나다".
+- `material_default_without_user_decision` — a money/state default (see CLOSE) that no CURRENT user decision states; `material_default_in_agent_proposal` — one placed in `agent_proposed_defaults`.
+- `agent_detail_in_user_statement` — a user decision's statement contains a number or quoted phrase that only its own `agent_proposed_defaults` name (not the question, its options or the recorded answer). The builders refuse the same case when you record the decision.
+
+These are text checks. The output's `limits` says what they cannot see; `closed: true` lists what it proves (`proves`) and what it does not (`does_not_prove`). Fix a finding in the records, or ask the user; never word a sentence just to slip past the check.
 
 **Which JOEFLOW version.** A project uses one JOEFLOW version at a time. `python <skill-directory>/scripts/joeflow_version.py STATE_JSON` shows the version of the scripts you are running and the version the project recorded in `joeflow-project.json` next to `state.json` (the 0.2.0 state schema has no field for it); `--pin` records the running version (or `--pin X.Y.Z`). `approval_status.py`, `open_revision.py`, `record_approval.py` and `check_approval.py` print a `version_notice` when the project has no pin or pins a different version. When project notes or memory name another copy of the scripts than the one installed, run `joeflow_version.py` with each copy, use the pinned one, and change the pin only when the project adopts the other version (say so in the project notes). All 1.x versions read state 0.2.0; a newer version may accept or build records an older one rejects. A script that refuses a state names the `schema_version` it found and what to do (`0.1.2.1` is legacy; see Dispatch above).
 
@@ -89,9 +105,13 @@ Take `N` and `DIGEST` from the user's approval message. When the user approves w
 
 Before asking for approval, and whenever you only want to check, run `python <skill-directory>/scripts/check_approval.py STATE_JSON --revision N --manifest-digest DIGEST`. It runs the same checks as `record_approval.py` and has no write option, so a permission policy that holds back anything named "record approval" need not stop the check.
 
+Its `present_to_user` (2.0.3) lists what the approval request must show besides the change counts: `agent_proposed_defaults` (each under its decision), `visual_refinements` (one batch), and `high_risk_decisions_in_this_revision` (with `high_risk_decisions_total` for the whole definition).
+
 **Approval that reaches you through another session.** Record approval in the session that received the user's approval words directly. A session that only received them second-hand does not record: it writes the evidence into the project notes (the user's words verbatim, the relaying session's ID, the revision and Manifest digest it refers to, and the time if known), runs `check_approval.py`, and asks the session that holds the user's words to run `record_approval.py ... --quote "..." --write`. That session then reports the result, and the implementing session commits `state.json` and `joeflow-project.json` and updates the projections. When the user tells a relaying session to record it, that session passes `--relayed-from SESSION --quote "..."`; `--relayed-from` without the user's exact words is refused (`relayed_approval_needs_quote`), as a relayed summary cannot close a question.
 
 `python <skill-directory>/scripts/approval_status.py STATE_JSON` is read-only. It reports the approved revisions, revisions still pending since the last approval with their change counts, and revisions that were never approved on their own. Run it before implementing or reporting work on a revision: work built on a pending revision is unapproved until the user approves the current manifest.
+
+**Code before approval is recorded, not silent (2.0.3).** When you implement decisions of a revision the user has not approved yet, record it in the same turn: `python <skill-directory>/scripts/mark_code_ahead.py STATE_JSON --what "<commit or files>: <one line>" [--decisions DEC-a,DEC-b] --write` (appends to `joeflow-project.json`). `approval_status.py` then reports `unapproved_decisions` and `code_ahead_of_approval` (standing `AHEAD` until an approval covers the revision, then `APPROVED_LATER`) and adds it to its summary, so the ROADMAP/TASK line that quotes the summary shows it. Report such work as "implemented ahead of approval (rev N pending)", never as done.
 
 After approval, rerun state and closure validation. `definition_status = CLOSED` means the current bounded Product Definition satisfies Semantic Closure; it does not mean implementation or deployment is complete.
 
@@ -147,12 +167,18 @@ python <skill-directory>/scripts/update_projection.py STATE_JSON --spec MASTER_P
 
 It regenerates the `<!-- JOEFLOW:IDENTITY -->` and `<!-- JOEFLOW:SOURCE-MAP -->` blocks (revision, digests, change counts, earlier approvals, and the record ID table) and, outside them, updates the value after the `Revision:`, `Definition digest:` and `Approval Manifest digest:` labels. `--adopt` wraps an older document's identity lines in a block once. It lists, for each added, changed, superseded or retired record, the hand-written lines that name it; edit those rows yourself. Without `--write` it only shows the diff.
 
+2.0.3: it also rewrites a stale revision number in the title/header area (the lines `projection_check.py` would report as `stale_*_title_revision`), regenerates an optional `<!-- JOEFLOW:APPROVALS:BEGIN -->` / `END` block (one line per approval: revision, time, the user's words from `joeflow-project.json`, the decisions it added or changed), and lists under `restating_lines` the hand-written lines that restate a changed sentence of an added or changed record whether or not they name its ID. That list compares with the previously approved state, found in git history next to `state.json` or given with `--previous-state`; without one it says `NOT_COMPUTED`. A document without that block that keeps one line per approval (`- **승인.** revision N 승인 …`) gets the line for each newly approved revision in the same form, placed by the list's own order. Each `restating_lines` row carries `records_now_say`: the words each record it restates gained since the last approval, to fold into the line. Edit the lines in `records_to_edit_by_hand` and `restating_lines`; the rest is generated. Prose that paraphrases a record is not generated: the tool does not know how the document chose to compress it.
+
+Then open the review HTML and record that it rendered: `python <skill-directory>/scripts/render_check.py STATE_JSON --review planning-review-core.html --method headless --write` (an installed Chrome/Edge renders it and the identity text must be in the rendered page), or, after looking at it in a browser yourself, `--method browser --observed "<what you saw, naming revision N>" [--screenshot PNG] --write`. The receipt (`planning-review-core.html.render.json`, commit it) is bound to the HTML's bytes; any later edit makes it stale.
+
 
 ```text
 python <skill-directory>/scripts/projection_check.py STATE_JSON --spec MASTER_PLANNING_SPEC.md --review planning-review-core.html
 ```
 
 It reports whether each projection names the current revision, definition digest and Approval Manifest digest, which records this revision added (`REQ`, `RULE`, `FLOW`, `SCR`, `STATE`, `DATA`, `INT`, `AC`, `TASK` by default) that the spec never names, which changed records the spec names and must be re-read, and which superseded or retired records the spec still names, and any revision number in a document's title or header area (`<title>`, the HTML header before the first section, the Markdown lines before the first `## `) that differs from the current one (`stale_review_title_revision` / `stale_spec_title_revision`; fix those by hand). It skips ranges (`rev 1→2` counts as 2), earlier-approval wording ("이전 승인 rev N", "previous/prior/since rev N") and, only when N is the state's last approved revision, a sentence saying so ("마지막 승인은 revision N", "마지막으로 승인된 것은 revision N", "revision N만 승인됨", "last approved: rev N", "rev N is the latest approved"); a bare "승인 revision N", "Approved: rev N" or "revision N (approved)" is still read as a title unless the same line (in HTML, the same block element) also carries the first 8 or more hex characters of that approval's `manifest_digest` from `approval_history` (`` > 승인: revision N (`dd1e837b…`) ``), does not also name the current revision, and is not the document's name line itself (`<title>`, `<h1>`, a Markdown `# ` heading are always read as the name). If a finding points at a true sentence about another revision, leave the sentence and report a checker false positive. `--draft` prints the identity lines and the current text of every added or changed record; condense it into the projection rather than pasting it. It does not replace the full audit above and does not judge meaning.
+
+2.0.3: it also reports `stale_approval_claims` (a body sentence that still calls an approved revision pending, e.g. "revision N 승인 대기" after rev N was approved), `render` (`VERIFIED` only when a `render_check.py` receipt matches the current HTML bytes and revision, else `NOT_VERIFIED` with the reason), `checks_performed` and `not_checked`. `delivery_complete` is true only when `ok` is true and the render is `VERIFIED`; the exit code is 0 then, 1 when `ok` is false, and 3 when only the render is missing. Report planning delivery complete only on `delivery_complete: true`; otherwise report the `NOT_VERIFIED` reason.
 
 Compile only from a valid approved V2 state and a `joewrks.handoff-definition/2.1` handoff definition:
 
@@ -201,3 +227,15 @@ Use the installed [reentry workflow](reentry-workflow-v0.2.0.md) before changing
 - For `OUT_OF_SCOPE_REQUEST`, scope resolution comes first. An implementation request does not make behavior part of approved scope, even provisionally or temporarily.
 
 An unrelated scope whose exact authority commitments remain current may continue. Final acceptance must still use the current approved definition.
+
+### Visual refinements (2.0.3)
+
+Reacting to a finished screen ("make the title smaller on phones", "move this button left") is a product change, but it does not need a hand-assembled revision. Record each with one command in the open revision's patch:
+
+```text
+python <skill-directory>/scripts/new_records.py --state STATE --patch PATCH refine --surface SURF-001 [--surface SURF-004] \
+  --question "<the choice as shown>" --chosen "OPT-A=<statement>|<consequence>" --alternative "OPT-B=<statement>|<consequence>" \
+  --words "<the user's words>" [--agent-default "LABEL=STATEMENT" ...] [--edit "RULE-003::<old text>=><new text>" ...] [--bind CELL]
+```
+
+It writes the RESOLVED question, a `USER_DECISION` of `decision_type` `VISUAL_REFINEMENT`, the surfaces' `decision_refs`, its own coverage binding (`auto_bound`: the Core boundary cell of the requirement whose coverage cites an edited record, else the surface's first; `--bind` chooses instead), and each `--edit` (text that must occur once in that record). It refuses money/state parameters, risk flags and costly-to-reverse changes: those go through `question` and `resolve`. Several `refine` runs in one patch are one revision, approved once; `check_approval.py` lists them as `visual_refinements`. Code written for them before that approval is recorded with `mark_code_ahead.py`.

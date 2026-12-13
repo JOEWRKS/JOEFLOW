@@ -693,6 +693,20 @@ def compute_approval_manifest(state: dict[str, object]) -> dict[str, object]:
                 })
     deferred.sort(key=lambda row: str(row["id"]))
 
+    # 2.0.3: details the agent proposed inside a user decision are listed apart, so approving the Manifest is
+    # approving them knowingly. The key exists only when there are some (older manifests keep their digests).
+    proposed = []
+    if isinstance(decisions, list):
+        for record in decisions:
+            defaults = record.get("agent_proposed_defaults") if isinstance(record, dict) else None
+            if isinstance(defaults, list) and defaults and record.get("status") == "CURRENT":
+                proposed.append({
+                    "decision": record.get("id"),
+                    "defaults": [{"label": item.get("label"), "statement": item.get("statement")}
+                                 for item in defaults if isinstance(item, dict)],
+                })
+    proposed.sort(key=lambda row: str(row["decision"]))
+
     manifest = {
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "from_revision": previous.get("revision") if previous is not None else None,
@@ -705,6 +719,8 @@ def compute_approval_manifest(state: dict[str, object]) -> dict[str, object]:
         "semantic_closure_summary": _semantic_closure_summary(state),
         "definition_digest": definition_digest(state),
     }
+    if proposed:
+        manifest["agent_proposed_defaults"] = proposed
     canonical_json(manifest)
     return manifest
 

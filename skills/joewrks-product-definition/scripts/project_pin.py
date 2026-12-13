@@ -109,6 +109,34 @@ def append_approval(state_path: str | os.PathLike[str], entry: dict[str, object]
     return write_project(state_path, project)
 
 
+def append_code_ahead(state_path: str | os.PathLike[str], entry: dict[str, object]) -> Path:
+    """2.0.3: record that code was written on a revision the user has not approved yet."""
+    project = read_project(state_path)
+    if project is None:
+        project = {"joeflow_version": None}
+    elif "error" in project:
+        raise ValueError(project["error"])
+    entries = list(project.get("code_ahead_of_approval", [])) if isinstance(project.get("code_ahead_of_approval"), list) else []
+    entries.append(entry)
+    project["code_ahead_of_approval"] = entries
+    project.setdefault("joeflow_version", None)
+    return write_project(state_path, project)
+
+
+def code_ahead_report(state_path: str | os.PathLike[str], last_approved: int | None) -> list[dict[str, object]]:
+    """Recorded code-ahead entries with their standing: AHEAD (revision still unapproved) or APPROVED_LATER."""
+    project = read_project(state_path)
+    entries = project.get("code_ahead_of_approval") if isinstance(project, dict) else None
+    shown = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        revision = entry.get("revision")
+        approved = isinstance(revision, int) and last_approved is not None and revision <= last_approved
+        shown.append({**entry, "standing": "APPROVED_LATER" if approved else "AHEAD"})
+    return shown
+
+
 def schema_message(script: str, state: object) -> str:
     """Why a script refuses a state whose schema_version it does not support."""
     found = state.get("schema_version") if isinstance(state, dict) else None

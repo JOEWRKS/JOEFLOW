@@ -1148,6 +1148,29 @@ def _validate_materiality(value: Any, path: str) -> list[dict[str, str]]:
     return errors
 
 
+def _validate_agent_proposed_defaults(record: dict[str, Any], path: str) -> list[dict[str, str]]:
+    """2.0.3: details the agent proposed inside a user decision, approved with the revision's Manifest."""
+    value = record.get("agent_proposed_defaults")
+    if (
+        not isinstance(value, list) or not value
+        or any(not isinstance(item, dict) or set(item) != {"label", "statement"}
+               or any(not isinstance(item[key], str) or not item[key].strip() for key in ("label", "statement"))
+               for item in value)
+    ):
+        return [_error("invalid_agent_proposed_defaults",
+                       "agent_proposed_defaults must be a non-empty list of {label, statement} with non-empty strings",
+                       path)]
+    labels = [item["label"].strip() for item in value]
+    if len(labels) != len(set(labels)):
+        return [_error("invalid_agent_proposed_defaults", "agent_proposed_defaults labels must be unique", path)]
+    if record.get("decided_by") != "USER":
+        return [_error("invalid_agent_proposed_defaults",
+                       "agent_proposed_defaults belong to a user decision (decided_by USER): they are the agent's "
+                       "proposals inside the user's choice, confirmed by the user's approval of the Manifest",
+                       path)]
+    return []
+
+
 def _validate_typed_semantic_minima(state: dict[str, Any]) -> list[dict[str, str]]:
     errors: list[dict[str, str]] = []
     evidence_index = _collect_evidence(state)
@@ -1160,6 +1183,10 @@ def _validate_typed_semantic_minima(state: dict[str, Any]) -> list[dict[str, str
         if missing:
             errors.append(_error("missing_semantic_fields", f"missing semantic fields: {', '.join(sorted(missing))}", path))
         allowed = {"id", "status"} | TYPE_MINIMA[group] | _LIFECYCLE_FIELDS
+        if group == "decisions":
+            allowed = allowed | {"agent_proposed_defaults"}
+            if "agent_proposed_defaults" in record:
+                errors.extend(_validate_agent_proposed_defaults(record, f"{path}.agent_proposed_defaults"))
         if set(record) - allowed:
             errors.append(_error("schema_error", "typed authority record has unknown fields", path))
 

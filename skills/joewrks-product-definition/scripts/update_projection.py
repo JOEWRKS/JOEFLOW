@@ -10,6 +10,16 @@ decides on its own:
     "revision N" in the review header, and approval-manifest-rN.json links.
 It then lists, per added/changed/superseded/retired record, the document lines that
 name it, so the author edits exactly those rows. Without --write nothing is written.
+
+2.0.3 (postmortem: dozens of hand-edited spec and review lines per approval):
+  * a stale revision number in the title/header area (what projection_check.py reports as
+    stale_*_title_revision, e.g. "이 문서는 revision N의 내용을…") is rewritten too;
+  * an optional <!-- JOEFLOW:APPROVALS:BEGIN --> / END block is regenerated from
+    approval_history and joeflow-project.json (revision, time, the user's words, decisions);
+  * `restating_lines` lists hand-written lines that restate a changed record's old sentences
+    without naming its ID, found by comparing with the previously approved state
+    (--previous-state, or found in git history next to STATE_JSON); without it the list is
+    marked NOT_COMPUTED, not empty.
 """
 
 from __future__ import annotations
@@ -18,11 +28,15 @@ import argparse
 import difflib
 import json
 import re
+import subprocess
 from pathlib import Path
 
 from approval_status import approval_status
 from approval_v2 import approval_manifest_digest, compute_approval_manifest, definition_digest
+from authority_binding_v2 import canonical_record_index
 from cli_output import use_utf8_stdio
+from project_pin import read_project
+from projection_check import HEAD_REVISION, _approval_digest, _title_findings
 
 
 TYPE_LABELS = {  # objects key -> (prefix, Korean label, English label)
@@ -61,6 +75,7 @@ def facts(state: dict[str, object]) -> dict[str, object]:
                      for entry in history if entry.get("revision") != project["definition_revision"]],
         "bundled": status["revisions_without_own_approval"],
         "manifest": manifest,
+        "project_approvals": None,
     }
 
 
@@ -172,12 +187,226 @@ def refresh(text: str, f: dict[str, object], state: dict[str, object], html: boo
         return re.sub(r"approval-manifest-r\d+\.json", f"approval-manifest-r{f['revision']}.json", part)
 
     text = _outside_blocks(text, labels)
+    text, fixed = fix_head_revisions(text, f, state, html)
+    notes.extend(fixed)
+    if not html or "<!-- JOEFLOW:APPROVALS:BEGIN -->" in text:
+        text, found = _replace_block(text, "APPROVALS", approvals_block(state, korean, html,
+                                                                        f.get("project_approvals")))
+        if found:
+            notes.append("approvals block regenerated")
+    if not html:
+        text, generated = append_approval_line(text, state, korean, f.get("project_approvals"))
+        notes.extend(generated)
     # A label line with more text after its value (time, counts, earlier approvals) is only partly updated.
     for number, line in _hand_written_lines(text):
         bare = re.sub(r"</li>\s*$", "", line)
         if LABEL_LINE.match(line) and re.search(r"(?:`|</code>)(?=[^`]*$)(?![^`]*</code>)\s*\S", bare):
             notes.append(f"line {number}: text after the updated value is not maintained; check it or use --adopt")
     return text, notes
+
+
+def fix_head_revisions(text: str, f: dict[str, object], state: dict[str, object], html: bool) -> tuple[str, list[str]]:
+    """Rewrite the revision numbers projection_check.py would report as stale in the title/header area."""
+    last = approval_status(state)["last_approved_revision"]
+    findings = _title_findings(text, f["revision"], html, "stale", last, _approval_digest(state, last))
+    if not findings:
+        return text, []
+    lines = text.split("\n")
+    notes = []
+    for finding in findings:
+        number = finding["line"] - 1
+        before = lines[number]
+
+        def swap(match: re.Match) -> str:
+            group = 2 if match.group(2) else 1
+            if int(match.group(group)) != finding["actual"]:
+                return match.group(0)
+            start, end = match.start(group) - match.start(0), match.end(group) - match.start(0)
+            return match.group(0)[:start] + str(f["revision"]) + match.group(0)[end:]
+
+        lines[number] = HEAD_REVISION.sub(swap, before)
+        if lines[number] != before:
+            notes.append(f"line {finding['line']}: header revision {finding['actual']} -> {f['revision']}")
+    return "\n".join(lines), notes
+
+
+def _history_changes(state: dict[str, object]) -> dict[int, list[str]]:
+    """Per approved revision, the decision IDs its approval added or changed (from the record hashes)."""
+    history = [entry for entry in state.get("approval_history") or [] if isinstance(entry, dict)]
+    changes, before = {}, {}
+    for entry in history:
+        hashes = entry.get("record_hashes") if isinstance(entry.get("record_hashes"), dict) else {}
+        changes[entry.get("revision")] = sorted(rid for rid, digest in hashes.items()
+                                                if rid.startswith("DEC-") and before.get(rid) != digest)
+        before = hashes
+    return changes
+
+
+def _approval_row(entry: dict[str, object], state: dict[str, object], korean: bool,
+                  quotes: dict[object, str], changes: dict[int, list[str]]) -> str:
+    index = canonical_record_index(state)
+    revision = entry.get("revision")
+    decided = []
+    for rid in changes.get(revision, []):
+        record = index.get(rid, (None, {}))[1]
+        statement = str(record.get("statement") or "").replace("\n", " ")
+        decided.append(f"{rid} {statement[:90]}{'…' if len(statement) > 90 else ''}")
+    approval = state.get("approval") if isinstance(state.get("approval"), dict) else {}
+    when = entry.get("approved_at") or (approval.get("approved_at") if approval.get("approved_revision") == revision
+                                         else None) or "?"
+    said = f", {'사용자 말' if korean else 'user'} \"{quotes[revision]}\"" if revision in quotes else ""
+    head = (f"revision {revision} {'승인' if korean else 'approved'} ({when}{said}; "
+            f"Manifest `{str(entry.get('manifest_digest') or '')[:8]}…`)")
+    body = ("; ".join(decided) if decided else ("결정 변경 없음" if korean else "no decision changed"))
+    return f"{head}: {body}"
+
+
+def _quotes(project_approvals: list[dict[str, object]] | None) -> dict[object, str]:
+    return {entry.get("revision"): entry["quote"] for entry in project_approvals or []
+            if isinstance(entry, dict) and entry.get("quote")}
+
+
+def approvals_block(state: dict[str, object], korean: bool, html: bool,
+                    project_approvals: list[dict[str, object]] | None) -> str:
+    history = [entry for entry in state.get("approval_history") or [] if isinstance(entry, dict)]
+    quotes, changes = _quotes(project_approvals), _history_changes(state)
+    rows = []
+    for entry in reversed(history):
+        row = _approval_row(entry, state, korean, quotes, changes)
+        rows.append("<li>" + re.sub(r"`([^`]*)`", r"<code>\1</code>", row) + "</li>" if html else f"- {row}")
+    return "\n".join(rows) if rows else ("- 승인 기록 없음" if korean else "- no approvals yet")
+
+
+APPROVAL_LINE = re.compile(r"^(\s*[-*]\s+(?:\*\*[^*\n]{1,16}\*\*\s*)?)revision\s+(\d+)\s*(?:승인|approved)\b", re.I)
+
+
+def append_approval_line(text: str, state: dict[str, object], korean: bool,
+                         project_approvals: list[dict[str, object]] | None) -> tuple[str, list[str]]:
+    """A document without an APPROVALS block that keeps one hand-written line per approval ('- **승인.** revision N
+    승인 …') gets the line for each approved revision it lacks, in the same form, after its last such line."""
+    if "<!-- JOEFLOW:APPROVALS:BEGIN -->" in text:
+        return text, []
+    lines = text.split("\n")
+    found = [(number, int(match.group(2)), match.group(1)) for number, line in enumerate(lines)
+             for match in [APPROVAL_LINE.match(line)] if match]
+    if not found:
+        return text, []
+    seen = {revision for _, revision, _ in found}
+    newest = max(found, key=lambda item: item[1])
+    after = [revision for number, revision, _ in found if number > newest[0]]
+    newest_first = bool(after) and all(revision < newest[1] for revision in after)
+    # a newest-first list gets the new line above its newest line; otherwise below it
+    last, prefix = (newest[0] - 1 if newest_first else newest[0]), newest[2]
+    history = [entry for entry in state.get("approval_history") or [] if isinstance(entry, dict)]
+    missing = [entry for entry in history if isinstance(entry.get("revision"), int) and entry["revision"] > max(seen)]
+    if not missing:
+        return text, []
+    quotes, changes = _quotes(project_approvals), _history_changes(state)
+    new = [prefix + _approval_row(entry, state, korean, quotes, changes) for entry in missing]
+    if newest_first:
+        new.reverse()
+    lines[last + 1:last + 1] = new
+    return "\n".join(lines), [f"line {last + 2}: approval line generated for revision "
+                              f"{', '.join(str(e['revision']) for e in missing)} (same form as line {newest[0] + 1})"]
+
+
+_TOKEN = re.compile(r"[0-9A-Za-z가-힣]{2,}")
+
+
+def _tokens(text: str) -> set[str]:
+    return {word.lower() for word in _TOKEN.findall(re.sub(r"<[^>]+>", " ", text))}
+
+
+def _field_strings(value: object, path: str = ""):
+    if isinstance(value, str):
+        yield path, value
+    elif isinstance(value, list):
+        for position, item in enumerate(value):
+            yield from _field_strings(item, f"{path}/{position}")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key not in {"id", "status", "materiality"}:
+                yield from _field_strings(item, f"{path}/{key}")
+
+
+def _split_sentences(text: str) -> list[str]:
+    return [part for part in re.split(r"(?<=[.!?。])\s+|;\s*|\n", text) if part.strip()]
+
+
+def _gained_text(old: str, new: str) -> str:
+    """The words the new text has that the old did not, as contiguous spans joined by ' … '."""
+    a, b = old.split(" "), new.split(" ")
+    spans = [" ".join(b[j1:j2]) for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+             if tag in {"insert", "replace"} and j2 > j1]
+    return " … ".join(spans)[:300]
+
+
+def restating_lines(f: dict[str, object], state: dict[str, object], previous: dict[str, object] | None,
+                    docs: dict[str, str]) -> dict[str, object]:
+    """Hand-written lines that restate a changed sentence of an added or changed record (named by ID or not).
+
+    A line restates a sentence when it holds at least half of the sentence's words (4 or more). Only sentences
+    that are new, or that the previous approved state had and this one changed or dropped, are compared."""
+    if previous is None:
+        return {"status": "NOT_COMPUTED",
+                "why": "no previously approved state (pass --previous-state, or keep state.json under git)"}
+    index, old_index = canonical_record_index(state), canonical_record_index(previous)
+    sentences, gained = [], {}
+    for row in f["manifest"]["added"] + f["manifest"]["changed"]:
+        rid = row["id"]
+        new = dict(_field_strings(index.get(rid, (None, {}))[1]))
+        old = dict(_field_strings(old_index.get(rid, (None, {}))[1]))
+        for path, text in new.items():
+            if old.get(path) == text:
+                continue
+            kept = set(_split_sentences(text))
+            for sentence in (_split_sentences(old[path]) if path in old else _split_sentences(text)):
+                if path in old and sentence in kept:
+                    continue
+                words = _tokens(sentence)
+                if len(words) >= 4:
+                    sentences.append((f"{rid}{path}", words))
+            if path in old:
+                gained[f"{rid}{path}"] = _gained_text(old[path], text)
+            else:
+                gained[f"{rid}{path}"] = text[:300]
+    found = {}
+    for name, text in docs.items():
+        rows = []
+        for number, line in _hand_written_lines(text):
+            words = _tokens(line)
+            hits = sorted({where for where, sentence in sentences
+                           if len(sentence & words) >= 4 and len(sentence & words) / len(sentence) >= 0.5})
+            if hits:
+                rows.append({"line": number, "restates": hits[:8], "text": re.sub(r"<[^>]+>", "", line).strip()[:140],
+                             "records_now_say": {where: gained[where] for where in hits[:8] if gained.get(where)}})
+        found[name] = rows
+    return {"status": "COMPUTED", "compared_with_revision": previous["project"]["definition_revision"], **found}
+
+
+def previous_approved_state(state_path: Path, from_revision: int | None) -> dict[str, object] | None:
+    """The state as last approved (definition_revision == from_revision, APPROVED), from git history next to it."""
+    if from_revision is None:
+        return None
+    try:
+        folder = state_path.resolve().parent
+        commits = subprocess.run(["git", "log", "--format=%H", "-n", "60", "--", state_path.name], cwd=folder,
+                                 capture_output=True, text=True, timeout=30).stdout.split()
+        prefix = subprocess.run(["git", "rev-parse", "--show-prefix"], cwd=folder, capture_output=True, text=True,
+                                timeout=30).stdout.strip()
+        for commit in commits:
+            shown = subprocess.run(["git", "show", f"{commit}:{prefix}{state_path.name}"], cwd=folder,
+                                   capture_output=True, timeout=30)
+            if shown.returncode != 0:
+                continue
+            candidate = json.loads(shown.stdout.decode("utf-8"))
+            approval = candidate.get("approval") or {}
+            if (candidate.get("project", {}).get("definition_revision") == from_revision
+                    and approval.get("status") == "APPROVED"):
+                return candidate
+    except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
+        return None
+    return None
 
 
 def _hand_written_lines(text: str) -> list[tuple[int, str]]:
@@ -214,6 +443,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--write", action="store_true", help="write the refreshed files (default: show the diff only)")
     parser.add_argument("--adopt", action="store_true",
                         help="wrap existing identity label lines in a generated IDENTITY block (once per document)")
+    parser.add_argument("--previous-state", help="the state as last approved, for restating_lines (default: found in git)")
     args = parser.parse_args(argv)
     try:
         state = json.loads(Path(args.state).read_text(encoding="utf-8"))
@@ -223,6 +453,17 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         return 2
     f = facts(state)
+    project = read_project(args.state)
+    f["project_approvals"] = project.get("approvals") if isinstance(project, dict) else None
+    previous = None
+    if args.previous_state:
+        try:
+            previous = json.loads(Path(args.previous_state).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            print(json.dumps({"ok": False, "error": f"--previous-state: {exc}"}, ensure_ascii=False))
+            return 2
+    else:
+        previous = previous_approved_state(Path(args.state), f["manifest"]["from_revision"])
     saved = paths["spec"].parent / f"approval-manifest-r{f['revision']}.json"
     manifest_file = saved.name if saved.is_file() else None
     after, notes, diffs = {}, {}, {}
@@ -241,6 +482,10 @@ def main(argv: list[str] | None = None) -> int:
         "changed_lines": {name: sum(1 for line in d.splitlines() if line[:1] in "+-" and not line.startswith(("+++", "---")))
                           for name, d in diffs.items()},
         "records_to_edit_by_hand": worklist(f, after),
+        "restating_lines": restating_lines(f, state, previous, after),
+        "next": ("edit the lines in records_to_edit_by_hand and restating_lines, then run projection_check.py and "
+                 "render_check.py on the review HTML: delivery is complete only when projection_check reports "
+                 "delivery_complete true"),
         "diff": diffs,
     }
     print(json.dumps(report, ensure_ascii=False, indent=2))

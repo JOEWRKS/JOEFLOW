@@ -2,3 +2,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .DS_Store
+
+# Local-only fixtures (private project records); tests skip when absent
+tests/fixtures/local/

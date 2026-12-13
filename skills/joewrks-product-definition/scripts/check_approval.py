@@ -13,9 +13,29 @@ import argparse
 import json
 from pathlib import Path
 
+from approval_v2 import compute_approval_manifest
 from cli_output import use_utf8_stdio
 from project_pin import schema_message, version_report
 from record_approval import OBSERVED, _approval_time, add_provenance_arguments, prepare_approval, provenance_errors
+
+
+def present_to_user(state: dict[str, object]) -> dict[str, object]:
+    """2.0.3: what the approval request must show apart from the change counts, so approving is knowing."""
+    manifest = compute_approval_manifest(state)
+    objects = state.get("objects") if isinstance(state.get("objects"), dict) else {}
+    added_or_changed = {row["id"] for name in ("added", "changed") for row in manifest[name]}
+    refinements = [{"id": d.get("id"), "statement": d.get("statement")} for d in objects.get("decisions") or []
+                   if isinstance(d, dict) and d.get("decision_type") == "VISUAL_REFINEMENT" and d.get("id") in added_or_changed]
+    shown = {
+        "agent_proposed_defaults": manifest.get("agent_proposed_defaults", []),
+        "visual_refinements": refinements,
+        "high_risk_decisions_in_this_revision": [row for row in manifest["high_risk_decisions"]
+                                                 if row.get("id") in added_or_changed],
+        "high_risk_decisions_total": len(manifest["high_risk_decisions"]),
+        "how": ("list each agent-proposed default under its decision as 'agent proposal, confirmed by your approval', "
+                "and the visual refinements as one batch, in the message that asks for approval"),
+    }
+    return shown
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -45,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     payload = {"ready": not errors, "written": False, "errors": errors,
                "version_notice": version_report(path, state if isinstance(state, dict) else None)["notice"]}
     if candidate is not None:
+        payload["present_to_user"] = present_to_user(state)
         payload.update({"revision": args.revision, "manifest_digest": args.manifest_digest,
                         "definition_digest": commitment["definition_digest"],
                         "next": "after the user approves, run record_approval.py with the same arguments and --write "

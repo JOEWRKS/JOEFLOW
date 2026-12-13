@@ -10,9 +10,9 @@ FROZEN_TREES = {
 }
 PROTECTED_CORE_BLOBS = {
     "skills/joewrks-product-definition/scripts/authority_binding_v2.py": "746b0231800c536a0550fcdb0963ca1c20d9ee83",
-    "skills/joewrks-product-definition/scripts/approval_v2.py": "ca5dd441c8c6197e7659979896912f7fe6716c01",
-    "skills/joewrks-product-definition/scripts/state_validation_v2.py": "9b3c88cb37c6244741cb9e028c7003ed04487522",
-    "skills/joewrks-product-definition/schemas/state-v0.2.0.schema.json": "9322db3257d288a6ee89b1ed511b190b96d1488f",
+    "skills/joewrks-product-definition/scripts/approval_v2.py": "0ded808b6d604cb82115c13225d820c1d618bdca",
+    "skills/joewrks-product-definition/scripts/state_validation_v2.py": "88627c18d3a47f45dac08660488a6ed253da58f6",
+    "skills/joewrks-product-definition/schemas/state-v0.2.0.schema.json": "63b367f0f27396991c888a321f54264fd3fdba4c",
     "skills/joewrks-product-definition/references/semantic-freeze-contract-v0.2.0.md": "d4abccaa93377bce8f5eb6181fb80186eff14550",
 }
 

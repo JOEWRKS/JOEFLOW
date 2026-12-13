@@ -468,6 +468,7 @@
         "materiality": {"$ref": "#/$defs/materiality"}, "affects": {"$ref": "#/$defs/string_array"},
         "decided_by": {"enum": ["USER", "AGENT", "EXTERNAL_AUTHORITY"]},
         "accepted_recommendation": {"oneOf": [{"$ref": "#/$defs/accepted_recommendation"}, {"type": "null"}]},
+        "agent_proposed_defaults": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["label", "statement"], "properties": {"label": {"$ref": "#/$defs/text"}, "statement": {"$ref": "#/$defs/text"}}}},
         "superseded_by": {"type": "string", "pattern": "^[A-Z]+-[0-9]{3,}$"}, "retired_by": {"type": "string", "pattern": "^DEC-[0-9]{3,}$"},
         "retired_at_revision": {"type": "integer", "minimum": 1}, "retirement_reason": {"$ref": "#/$defs/text"}
       },

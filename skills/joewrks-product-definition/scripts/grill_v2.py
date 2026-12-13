@@ -22,6 +22,8 @@ DECISION_REQUIRED_FIELDS = {
     "affects", "decided_by", "accepted_recommendation",
 }
 LIFECYCLE_FIELDS = {"superseded_by", "retired_by", "retired_at_revision", "retirement_reason"}
+# 2.0.3: details the agent proposed inside a user decision (validated in state_validation_v2).
+DECISION_OPTIONAL_FIELDS = {"agent_proposed_defaults"}
 
 UNKNOWN_STATUSES = {"OPEN", "RESOLVED", "DEFERRED", "BLOCKED", "SUPERSEDED", "RETIRED"}
 REQUIRED_AUTHORITY_CLASSES = {"FACTUAL", "INTENT", "CONSTRAINT", "BEHAVIORAL", "PREFERENCE"}
@@ -1036,7 +1038,7 @@ def _validate_decision(
     errors: list[dict[str, str]] = []
     if (
         DECISION_REQUIRED_FIELDS - set(decision)
-        or set(decision) - DECISION_REQUIRED_FIELDS - LIFECYCLE_FIELDS
+        or set(decision) - DECISION_REQUIRED_FIELDS - LIFECYCLE_FIELDS - DECISION_OPTIONAL_FIELDS
     ):
         errors.append(_error(
             "invalid_decision_provenance",

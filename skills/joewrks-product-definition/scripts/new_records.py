@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import record_builders as build
@@ -74,6 +75,29 @@ def _option(text: str) -> dict[str, object]:
     for item in consequences:
         _reserved(f"option {option_id.strip()} consequence", item)
     return build.option(option_id.strip(), statement.strip(), *consequences)
+
+
+def _agent_default(text: str) -> dict[str, str]:
+    """LABEL=STATEMENT: a detail the agent proposed inside the user's decision (2.0.3 agent_proposed_defaults)."""
+    label, sep, statement = text.partition("=")
+    if not sep or not label.strip() or not statement.strip():
+        raise argparse.ArgumentTypeError(f"--agent-default takes LABEL=STATEMENT; got {text!r}")
+    named = state_builders.money_state_parameters(label, statement)
+    if named:
+        raise argparse.ArgumentTypeError(
+            f"--agent-default {label.strip()!r} names money/state parameters {sorted(set(named))}: those are the user's "
+            "to decide. Open a question for it (new_records.py question …) and put the value in the user's decision")
+    return {"label": label.strip(), "statement": statement.strip()}
+
+
+def _bind_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--agent-default", action="append", type=_agent_default, metavar="LABEL=STATEMENT",
+                        help="a detail you (the agent) proposed inside the user's decision, e.g. 'close=바깥 탭으로 닫힘'; "
+                             "stored in the decision's agent_proposed_defaults and listed apart in the Approval Manifest "
+                             "(the user's approval confirms it). Money/state values are refused: ask them (repeat)")
+    parser.add_argument("--bind", action="append", default=[], metavar="CELL",
+                        help="coverage cell that also binds the decision, e.g. coverage[REQ-001].cells.boundary "
+                             "(the report offers the cells of the surfaces' requirements) (repeat)")
 
 
 def _materiality(text: str) -> dict[str, object]:
@@ -154,6 +178,7 @@ def _parser() -> argparse.ArgumentParser:
     decided.add_argument("--address", action="append", default=[], metavar="CELL",
                          help="coverage cell this decision now answers, e.g. grill_coverage[GRILL-ASYNC-1].axes.retry;"
                               " the patch replaces it with ADDRESSED/COVERED bound to the decision statement (repeat)")
+    _bind_args(decided)
 
     authoring = sub.add_parser("authoring", help="a non-material agent authoring unknown plus its decision")
     authoring.add_argument("--unknown", required=True)
@@ -215,6 +240,22 @@ def _parser() -> argparse.ArgumentParser:
     resolve.add_argument("--pack", help="with --accept-recommended: the pack whose OPEN questions are answered")
     resolve.add_argument("--surface", help="with --accept-recommended: only questions of this surface")
     resolve.add_argument("--first-decision", help="with --accept-recommended: first DEC ID, numbered upward")
+    _bind_args(resolve)
+
+    refine = sub.add_parser("refine", help="a visual adjustment the user chose on screen, as one command (needs --state)")
+    refine.add_argument("--surface", action="append", required=True, help="surface the change touches (repeat; first = origin)")
+    refine.add_argument("--question", required=True, help="the choice as it was shown to the user")
+    refine.add_argument("--chosen", required=True, type=_option, help="ID=statement|consequence: what the user chose")
+    refine.add_argument("--alternative", action="append", type=_option, help="ID=statement|consequence: the other way shown (repeat)")
+    refine.add_argument("--words", required=True, help="the user's own words")
+    refine.add_argument("--statement", help="decision statement (default: the chosen option's statement)")
+    refine.add_argument("--why", help="why_it_matters (default: a visual-refinement sentence)")
+    refine.add_argument("--unknown", help="new UNK ID (default: next free)")
+    refine.add_argument("--decision", help="new DEC ID (default: next free)")
+    refine.add_argument("--materiality", type=_materiality, help="default MEDIUM,LOCAL,true,TRIVIALLY_REVERSIBLE; risk flags refuse")
+    refine.add_argument("--edit", action="append", default=[], metavar="RECORD::OLD=>NEW",
+                        help="text the decision changes in an existing record; OLD must occur exactly once (repeat)")
+    _bind_args(refine)
 
     requirement = sub.add_parser("requirement", help="a requirement drafted from decisions; the surface becomes IN_SCOPE (needs --state)")
     requirement.add_argument("--from-decisions", required=True, help="DEC-a,DEC-b,...")
@@ -248,7 +289,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-STATE_KINDS = {"resolve", "requirement", "topology-on", "topology-off", "edit"}
+STATE_KINDS = {"resolve", "requirement", "topology-on", "topology-off", "edit", "refine"}
 
 
 def baseline_records(args: argparse.Namespace) -> dict[str, object]:
@@ -355,6 +396,16 @@ def build_records(args: argparse.Namespace, index: dict[str, dict[str, object]] 
                                    decision_type=args.decision_type, accepted=args.accepted, index=index)
     if args.decision_affects:
         decision["affects"] = sorted(set(args.decision_affects))
+    if args.agent_default:
+        from freeze_checks import agent_details_in
+        leaked = agent_details_in(decision["statement"], args.agent_default,
+                                  [args.summary or "", args.question]
+                                  + [text for item in args.option for text in (item.get("statement", ""), item.get("consequence", ""))])
+        if leaked:
+            raise ValueError(f"the decision statement states {leaked}, which only --agent-default names: keep agent "
+                             "details out of the user's statement (they stay in agent_proposed_defaults), or put them "
+                             "in an --option and ask the user")
+        decision["agent_proposed_defaults"] = [dict(item) for item in args.agent_default]
     return {"unknowns": [record], "decisions": [decision], "cells": address_cells(args.decision, args.address)}
 
 
@@ -363,14 +414,15 @@ def _state_records(args: argparse.Namespace, state: dict[str, object], patch: di
     change = state_builders.Change(view)
     handler = {"resolve": state_builders.resolve, "requirement": state_builders.requirement_from_decisions,
                "topology-on": state_builders.topology_on, "topology-off": state_builders.topology_off,
-               "edit": state_builders.edit}[args.kind]
+               "edit": state_builders.edit, "refine": state_builders.refine}[args.kind]
     try:
         handler(change, args)
     except (KeyError, IndexError, TypeError) as exc:
         raise PolicyError(f"{args.kind}: {type(exc).__name__} {exc}") from None
     parts = change.as_patch_parts()
-    if args.kind == "resolve":
+    if args.kind in {"resolve", "refine"}:
         parts["left_without_question"] = state_builders.surfaces_left_without_question(change)
+    parts["decisions"] = list(change.decisions)
     parts["notes"], parts["derived"], parts["next_steps"] = change.notes, change.derived, change.next_steps
     return parts
 
@@ -386,6 +438,66 @@ def _merge(patch: dict[str, object], group: str, record: dict[str, object], *, n
             return "replaced"
     target.append(record)
     return "added" if new else "changed"
+
+
+def _refine_auto_bind(args: argparse.Namespace, view: "state_builders.View", patch: dict[str, object],
+                      decision_id: str, report: dict[str, object]) -> None:
+    """refine binds its own decision (2.0.3): a visual refinement is local, so it goes in the Core boundary cell of
+    the requirement whose coverage row cites a record the refinement edits; failing that, the first boundary cell of
+    the touched surfaces. Reported as auto_bound so the binding is visible; --bind overrides it."""
+    decision = view.get(decision_id, "decisions")
+    if (decision.get("materiality") or {}).get("classification") != "MATERIAL" or state_builders.bound_cells(view, decision_id, patch):
+        return
+    offered = state_builders.offer_cells(view, list(args.surface))
+    edited = [spec.partition("::")[0].strip() for spec in args.edit or []]
+    cited = set()
+    for record_id in edited:
+        for address in state_builders.bound_cells(view, record_id, {}):
+            match = re.match(r"coverage\[([^\]]+)\]", address)
+            if match:
+                cited.add(f"coverage[{match.group(1)}].cells.boundary")
+        if record_id.startswith("REQ-"):
+            cited.add(f"coverage[{record_id}].cells.boundary")
+    chosen = [address for address in offered if address in cited] or offered[:1]
+    for address in chosen:
+        patch.setdefault("cells", []).append({"cell": address, "add": [{"record_id": decision_id, "pointer": "/statement"}]})
+        report.setdefault("cells", []).append(address)
+    if chosen:
+        report["auto_bound"] = {"decision": decision_id, "cells": chosen,
+                                "why": ("the requirement whose coverage cites the edited record" if cited & set(chosen)
+                                        else "the first Core boundary cell of the touched surface"),
+                                "override": "rerun with --bind coverage[REQ-…].cells.boundary to choose the cell"}
+
+
+def _bind_and_offer(args: argparse.Namespace, state: dict[str, object] | None, patch: dict[str, object],
+                    decisions: list[str], report: dict[str, object]) -> None:
+    """--bind cells for the (first) decision, then name the cells a still-unbound material decision needs."""
+    if not decisions:
+        return
+    for address in getattr(args, "bind", []) or []:
+        edit = {"cell": address, "add": [{"record_id": decisions[0], "pointer": "/statement"}]}
+        if edit not in patch.setdefault("cells", []):
+            patch["cells"].append(edit)
+        report.setdefault("cells", []).append(address)
+    if state is None:
+        return
+    view = state_builders.View(state, patch)
+    if getattr(args, "kind", None) == "refine" and not getattr(args, "bind", None):
+        _refine_auto_bind(args, view, patch, decisions[0], report)
+    for decision_id in decisions:
+        decision = view.get(decision_id, "decisions")
+        if (decision.get("materiality") or {}).get("classification") != "MATERIAL":
+            continue
+        if state_builders.bound_cells(view, decision_id, patch):
+            continue
+        offered = state_builders.offer_cells(view, [ref for ref in decision.get("affects", []) if ref.startswith("SURF-")]
+                                             + [s["id"] for s in view.surfaces() if decision_id in s.get("decision_refs", [])])
+        report.setdefault("coverage_offer", []).append({
+            "decision": decision_id, "cells": offered,
+            "why": "a MATERIAL decision bound in no coverage cell makes READY_FOR_REVIEW report orphan_material_authority",
+            "next": (f"rerun with --bind {offered[0]}" if offered else
+                     "bind it in the Core boundary cell of the requirement it changes (--bind coverage[REQ-…].cells.boundary)"),
+        })
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -422,6 +534,7 @@ def main(argv: list[str] | None = None) -> int:
                       "rows": [f"{t}[{r.get('target_ref') or r.get('feature_id') or r.get('screen_id')}]"
                                for spec in parts["new_rows"] for t, r in spec.items()],
                       "grill_profile": sorted(parts["profile"]), "derived": parts["derived"], "notes": parts["notes"]}
+            _bind_and_offer(args, state, patch, parts.get("decisions", []), report)
             if parts.get("left_without_question"):
                 report["surfaces_left_without_open_question"] = parts["left_without_question"]
             if parts["next_steps"]:
@@ -455,6 +568,16 @@ def main(argv: list[str] | None = None) -> int:
                 patch.setdefault("cells", []).extend(cells)
             if rows:
                 patch.setdefault("rows", []).extend(rows)
+            linked: list[str] = []
+            decisions = [record["id"] for record in built.get("decisions", []) if args.kind == "user-decision"]
+            if decisions and state is not None:
+                # 2.0.3: like resolve, the surfaces the decision affects (and the one it came from) carry it
+                change = state_builders.Change(state_builders.View(state, patch))
+                decision = built["decisions"][0]
+                linked = state_builders.link_surfaces(change, decision["id"], decision["affects"], args.surface,
+                                                      built["unknowns"][0]["id"])
+                for record_id, (group, record) in change.records.items():
+                    _merge(patch, group, record, new=False, replace=True)
             report = {"added": new_ids, "cells": [edit["cell"] for edit in cells],
                       "rows": [f"{table}[{row.get('feature_id') or row.get('screen_id')}]" for spec in rows for table, row in spec.items()]}
             for records in built.values():
@@ -466,6 +589,13 @@ def main(argv: list[str] | None = None) -> int:
                             report.setdefault("notices", []).append(
                                 f"{record['id']} derives {record['decision_authority']}: next_product_question.py will not ask it "
                                 "(evidence answers it, it is non-material, or it needs external authority)")
+            if linked:
+                report["surfaces_linked"] = linked
+            if decisions:
+                _bind_and_offer(args, state, patch, decisions, report)
+                if state is None:
+                    report["surfaces_not_linked"] = ("no --state: the decision was not added to the decision_refs of the "
+                                                     "surfaces it affects; rerun with --state STATE_JSON")
             if state is None and args.kind in {"question", "user-decision"} and args.evidence:
                 report["notice"] = ("no --state: the builder could not check whether --evidence answers the question "
                                     "(EVIDENCE_RESOLVABLE); open_revision.py will")

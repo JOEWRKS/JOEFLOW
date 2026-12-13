@@ -13,6 +13,7 @@ from approval_status import approval_status
 from candidate_preflight_v2 import readiness_summary
 from cli_output import use_utf8_stdio
 from explain_state_errors import explain
+from freeze_checks import freeze_check
 from project_pin import schema_message, version_report
 from revision_v2 import LIFECYCLE_STATUSES, RevisionError, open_revision
 from state_validation_v2 import semantic_readiness_metrics
@@ -79,6 +80,18 @@ def main(argv: list[str] | None = None) -> int:
                 "READY_FOR_REVIEW needs semantic readiness, or build_approval_manifest.py cannot build the Manifest: "
                 "fix the named records in the patch (for an orphan rule or decision, bind it in a coverage cell or "
                 "point it at a record that is), or write with --status OPEN to keep discovering"
+            )
+    if validation["valid"] and args.status == "READY_FOR_REVIEW":
+        check = freeze_check(candidate)
+        report["freeze_checks"] = {key: check[key] for key in ("counts", "read", "limits") if key in check}
+        if check["findings"]:
+            ready = False
+            report["freeze_findings"] = check["findings"]
+            report["freeze_message"] = (
+                "READY_FOR_REVIEW is the FREEZE point: a STATE table that a FLOW/AC/RULE sentence contradicts, or a "
+                "money/state default no user decision states, must be settled first. Fix the records in the patch, "
+                "or ask the user (new_records.py question, then resolve) and put the value in the decision; "
+                "write with --status OPEN meanwhile"
             )
     written = False
     if args.write and validation["valid"] and not report["unresolved"] and ready:

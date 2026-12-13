@@ -14,6 +14,7 @@ for _root in (_SKILL_ROOT, _SCRIPTS_ROOT):
         sys.path.insert(0, str(_root))
 
 from coverage_inheritance import expand_coverage  # noqa: E402
+from freeze_checks import freeze_gate_error  # noqa: E402
 from downstream_v2.authority import canonical_json  # noqa: E402
 from downstream_v2.reentry import audit_contract_against_state  # noqa: E402
 from integration_v2.runtime import (  # noqa: E402
@@ -183,6 +184,10 @@ def main(arguments: list[str] | None = None) -> int:
     except _InputError as error:
         _emit(_error(error.code, error.detail))
         return 2
+    gate = freeze_gate_error(state)  # 2.0.3: the FREEZE consistency gate, as for validate_closure
+    if gate:
+        _emit(_error(gate["code"], gate["detail"]))
+        return 1
     contract_object = contract if isinstance(contract, dict) else {}
     state_object = state if isinstance(state, dict) else {}
     try:

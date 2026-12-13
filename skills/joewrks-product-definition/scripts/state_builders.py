@@ -19,6 +19,7 @@ import re
 from typing import Any
 
 import record_builders as build
+from cli_output import normalize_pointer
 from decision_policy import PolicyError, evidence_index, explain_authority, open_authority, user_resolution
 from grill_v2 import (
     DOMAIN_PACK_IDS,
@@ -133,6 +134,7 @@ class Change:
         self.notes: list[str] = []
         self.derived: list[dict[str, Any]] = []
         self.next_steps: list[str] = []
+        self.decisions: list[str] = []
 
     def put(self, group: str, record: dict[str, Any], *, new: bool = False) -> None:
         self.records[record["id"]] = (group, copy.deepcopy(record))
@@ -241,7 +243,7 @@ def _summary(words: str, option_id: str, recommended: str | None, derived_from: 
 def resolve_one(change: Change, unknown_id: str, option_id: str, *, words: str | None, summary: str | None = None,
                 statement: str | None = None, decision_id: str | None = None, accepted: bool | None = None,
                 decision_affects: list[str] | None = None, decision_type: str = "PRODUCT_BEHAVIOR",
-                derived_from: str | None = None) -> str:
+                derived_from: str | None = None, agent_defaults: list[dict[str, str]] | None = None) -> str:
     view = change.view
     unknown = view.get(unknown_id, "unknowns")
     if unknown.get("status") != "OPEN":
@@ -268,6 +270,16 @@ def resolve_one(change: Change, unknown_id: str, option_id: str, *, words: str |
                 "materiality": copy.deepcopy(unknown["materiality"]),
                 "affects": sorted(set(decision_affects)) if decision_affects else list(unknown["affects"]),
                 "decided_by": "USER", "accepted_recommendation": acceptance}
+    if agent_defaults:
+        from freeze_checks import agent_details_in  # local: freeze_checks reads no builder
+        leaked = agent_details_in(decision["statement"], agent_defaults,
+                                  [words or "", summary or "", unknown.get("question", "")]
+                                  + [text for item in unknown["options"] for text in (item.get("statement", ""), item.get("consequence", ""))])
+        if leaked:
+            raise PolicyError(f"the decision statement states {leaked}, which only --agent-default names: keep agent "
+                              "details out of the user's statement (they stay in agent_proposed_defaults), or put them "
+                              "in the question's options and ask the user")
+        decision["agent_proposed_defaults"] = [dict(item) for item in agent_defaults]
     for reference in decision["affects"]:
         view.get(reference)
     change.put("unknowns", unknown)
@@ -283,18 +295,64 @@ def resolve_one(change: Change, unknown_id: str, option_id: str, *, words: str |
             change.put("unknowns", cleaned)
             change.notes.append(f"{other['id']}.blocks_unknown_refs: dropped {unknown_id} (no longer OPEN)")
     # the surfaces the answer belongs to now carry the decision
-    origin_surface = (unknown.get("origin") or {}).get("surface_ref")
-    for surface in list(view.surfaces()):
+    link_surfaces(change, decision_id, decision["affects"], (unknown.get("origin") or {}).get("surface_ref"), unknown_id)
+    for address in _close_cells(change, unknown_id, decision_id):
+        change.notes.append(f"{address}: answered by {decision_id}")
+    return decision_id
+
+
+def link_surfaces(change: Change, decision_id: str, affects: list[str], origin_surface: str | None = None,
+                  unknown_id: str | None = None) -> list[str]:
+    """Every current surface the decision affects, came from, or whose question it answers carries the decision
+    in decision_refs (2.0.2 did this for resolve only; 2.0.3 also for user-decision and refine)."""
+    linked = []
+    for surface in list(change.view.surfaces()):
         if surface.get("status") in {"SUPERSEDED", "RETIRED"}:
             continue
-        if surface["id"] in decision["affects"] or surface["id"] == origin_surface or unknown_id in (surface.get("unknown_refs") or []):
+        if (surface["id"] in affects or surface["id"] == origin_surface
+                or (unknown_id and unknown_id in (surface.get("unknown_refs") or []))):
             if decision_id not in surface.get("decision_refs", []):
                 extended = copy.deepcopy(surface)
                 extended["decision_refs"] = list(extended.get("decision_refs", [])) + [decision_id]
                 change.put("surfaces", extended)
-    for address in _close_cells(change, unknown_id, decision_id):
-        change.notes.append(f"{address}: answered by {decision_id}")
-    return decision_id
+                linked.append(surface["id"])
+    return linked
+
+
+def _binds(cell: Any, record_id: str) -> bool:
+    """True when the cell (state form `authority_bindings`, patch shorthand `bind`) binds `record_id`."""
+    return isinstance(cell, dict) and any(isinstance(b, dict) and b.get("record_id") == record_id
+                                          for key in ("authority_bindings", "bind") for b in cell.get(key) or [])
+
+
+def bound_cells(view: View, record_id: str, patch: dict[str, Any] | None = None) -> list[str]:
+    """Coverage cells (state, rows and cell edits of the patch) that bind `record_id`."""
+    found = [address for address, cell in _state_cells(view.state) if _binds(cell, record_id)]
+    for edit in (patch or view.patch).get("cells", []):
+        if any(b.get("record_id") == record_id for b in edit.get("add", []) or []) or _binds(edit.get("replace"), record_id):
+            found.append(edit.get("cell"))
+    for spec in (patch or view.patch).get("rows", []):
+        if record_id in json.dumps(spec):
+            found.append("rows:" + next(iter(spec)))
+    return sorted(set(found))
+
+
+def offer_cells(view: View, surfaces: list[str]) -> list[str]:
+    """The Core boundary cell of each requirement the surfaces stand on: where a material decision is bound so that
+    READY_FOR_REVIEW does not report orphan_material_authority (the postmortem case bound its decisions there by hand)."""
+    rows = {row.get("feature_id"): row for row in view.state.get("coverage", []) if isinstance(row, dict)}
+    offered = []
+    for surface_id in surfaces:
+        try:
+            surface = view.get(surface_id, "surfaces")
+        except PolicyError:
+            continue
+        for ref in surface.get("authority_refs") or []:
+            if ref in rows and "boundary" in (rows[ref].get("cells") or {}):
+                address = f"coverage[{ref}].cells.boundary"
+                if address not in offered:
+                    offered.append(address)
+    return offered
 
 
 def surfaces_left_without_question(change: Change) -> list[dict[str, Any]]:
@@ -342,15 +400,16 @@ def resolve(change: Change, args: Any) -> None:
             decision_id = None
             if next_number:
                 decision_id, next_number = next_number, _bump(next_number)
-            resolve_one(change, unknown["id"], unknown["recommendation"]["recommended_option"], words=args.words,
-                        decision_id=decision_id, decision_type=args.decision_type)
+            change.decisions.append(resolve_one(change, unknown["id"], unknown["recommendation"]["recommended_option"],
+                                                words=args.words, decision_id=decision_id, decision_type=args.decision_type))
         return
     if not args.unknown or not args.option:
         raise PolicyError("resolve needs UNKNOWN and --option OPTION_ID (or --accept-recommended --pack …)")
     accepted = True if args.accepted else False if args.user_decision else None
     main = resolve_one(change, args.unknown, args.option, words=args.words, summary=args.summary, statement=args.statement,
                        decision_id=args.decision, accepted=accepted, decision_affects=args.decision_affects,
-                       decision_type=args.decision_type)
+                       decision_type=args.decision_type, agent_defaults=getattr(args, "agent_default", None))
+    change.decisions.append(main)
     for pair in args.also:
         unknown_id, sep, option_id = pair.partition("=")
         if not sep:
@@ -540,6 +599,7 @@ def topology_off(change: Change, args: Any) -> None:
 # ---------------------------------------------------------------- edit
 
 def _pointer(record: dict[str, Any], pointer: str) -> tuple[Any, str | int]:
+    pointer = normalize_pointer(pointer)
     if not pointer.startswith("/") or pointer == "/":
         raise PolicyError(f"pointer {pointer!r} must look like /statement or /paths/3")
     parts = [part.replace("~1", "/").replace("~0", "~") for part in pointer[1:].split("/")]
@@ -612,3 +672,60 @@ def edit(change: Change, args: Any) -> None:
             record["decision_authority"] = derived
     change.put(group, record)
     change.notes.append(f"{args.record}: changed {changed}")
+
+
+# ---------------------------------------------------------------- refine (visual refinement, 2.0.3)
+
+def money_state_parameters(*texts: str) -> list[str]:
+    """Money/state parameters (freeze_checks.parameters) named in the texts: these are never agent defaults."""
+    from freeze_checks import _sentences, parameters  # local: freeze_checks reads no builder
+
+    found = []
+    for text in texts:
+        for _, sentence in _sentences(text or ""):
+            found.extend(shown for _, _, shown in parameters(sentence))
+    return found
+
+
+def refine(change: Change, args: Any) -> None:
+    """One user-chosen visual adjustment as one command: a RESOLVED question (the choice shown on screen), its
+    USER_DECISION (decision_type VISUAL_REFINEMENT), the surfaces linked, the decision bound where it must be,
+    and the text edits of the records it changes. Several refine runs into one patch make one revision and one
+    approval (a batch). Money/state behaviour, risk flags or a costly-to-reverse change are not refinements."""
+    view = change.view
+    if not args.surface:
+        raise PolicyError("refine needs --surface SURF-… (repeat for every surface the change touches)")
+    for surface_id in args.surface:
+        view.get(surface_id, "surfaces")
+    options = [args.chosen] + list(args.alternative or [])
+    if not args.alternative:
+        raise PolicyError("refine needs at least one --alternative: the other way the user could have gone (what was shown)")
+    mat = args.materiality or build.materiality("MEDIUM", "LOCAL", True, "TRIVIALLY_REVERSIBLE")
+    flags = [name for name, value in (mat.get("risk_flags") or {}).items() if value]
+    if flags or mat.get("reversibility") in {"COSTLY_TO_REVERSE", "IRREVERSIBLE"}:
+        raise PolicyError(f"not a visual refinement (risk flags {flags}, reversibility {mat.get('reversibility')}): "
+                          "use question + resolve so the user sees it as a product decision")
+    texts = [args.question, args.statement or args.chosen["statement"]] + [o["statement"] for o in options]
+    named = money_state_parameters(*texts)
+    if named:
+        raise PolicyError(f"not a visual refinement: it names money/state parameters {sorted(set(named))}; "
+                          "use question + resolve")
+    unknown_id = view.new_id(args.unknown) if args.unknown else view.next_id("UNK")
+    record = build.unknown(unknown_id, question=args.question,
+                           why=args.why or "화면을 본 사용자가 고르는 시각 조정이다. 고른 쪽이 표면의 동작 문장을 바꾼다.",
+                           category="PREFERENCE", options=options, affects=list(args.surface), evidence_refs=[],
+                           surface=args.surface[0], mat=mat, index=view.evidence)
+    change.put("unknowns", record, new=True)
+    decision_id = resolve_one(change, unknown_id, args.chosen["id"], words=args.words, statement=args.statement,
+                              decision_id=args.decision, accepted=False, decision_type="VISUAL_REFINEMENT",
+                              agent_defaults=args.agent_default)
+    change.decisions.append(decision_id)
+    for spec in args.edit or []:
+        record_id, sep, rest = spec.partition("::")
+        old, arrow, new = rest.partition("=>")
+        if not sep or not arrow or not old:
+            raise PolicyError(f"--edit takes RECORD::OLD=>NEW; got {spec!r}")
+        edit(change, type("EditArgs", (), {"record": record_id.strip(), "set": [], "set_json": [],
+                                           "replace_text": [(old, new)]})())
+    change.notes.append(f"{decision_id} (VISUAL_REFINEMENT) from {unknown_id}: one revision may hold several refine runs; "
+                        "approve them together (one Approval Manifest)")

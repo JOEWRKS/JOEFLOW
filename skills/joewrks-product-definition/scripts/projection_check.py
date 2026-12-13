@@ -23,6 +23,7 @@ from approval_status import approval_status
 from approval_v2 import compute_approval_manifest, definition_digest
 from authority_binding_v2 import canonical_record_index
 from cli_output import use_utf8_stdio
+from render_check import render_status
 
 
 DEFAULT_REQUIRED_TYPES = "REQ,RULE,FLOW,SCR,STATE,DATA,INT,AC,TASK"
@@ -189,6 +190,43 @@ def _title_findings(text: str, revision: int, html: bool, code: str,
     return findings
 
 
+# 2.0.3: a body sentence that still calls an approved revision pending (a spec kept
+# "revision N 승인 대기" after rev N was approved). Only claims about revisions approval_history records as approved are reported.
+PENDING_CLAIM = re.compile(
+    r"(?i)\brev(?:ision)?\.?\s*(?:<code>|`)?(\d+)(?:</code>|`)?[^\n<]{0,40}?"
+    r"(?:승인\s*대기|검토\s*대기|pending(?:\s+(?:user\s+)?approval)?|awaiting\s+approval|ready\s+for\s+review)"
+    r"|(?:승인\s*대기|검토\s*대기|pending\s+approval|awaiting\s+approval)[^\n<]{0,20}?\brev(?:ision)?\.?\s*(?:<code>|`)?(\d+)")
+
+
+def _stale_approval_claims(text: str, state: dict[str, object], code: str) -> list[dict[str, object]]:
+    approved = set(approval_status(state)["approved_revisions"])
+    visible = COMMENT_OR_BLOCK.sub(_blank, text)
+    findings = []
+    for match in PENDING_CLAIM.finditer(visible):
+        revision = int(match.group(1) or match.group(2))
+        if revision not in approved:
+            continue
+        line_no = visible.count("\n", 0, match.start()) + 1
+        findings.append({"code": code, "line": line_no, "revision": revision,
+                         "text": re.sub(r"<[^>]+>", "", text.split("\n")[line_no - 1]).strip()[:160],
+                         "next_action": f"line {line_no}: revision {revision} is approved (approval_history); "
+                                        "rewrite the sentence"})
+    return findings
+
+
+CHECKS_PERFORMED = [
+    "identity tokens (current revision, definition digest, Approval Manifest digest) appear",
+    "added records of the required types are named; changed/retired records named are listed",
+    "the title/header area names no other revision; no body sentence calls an approved revision pending",
+    "render receipt (render_check.py) matches the current review HTML bytes and revision",
+]
+NOT_CHECKED = [
+    "whether the prose says what the records say (meaning) — use update_projection.py restating_lines and the "
+    "projection fidelity check",
+    "layout, clipping and readability beyond what the render receipt's observer recorded",
+]
+
+
 def _approval_digest(state: dict[str, object], revision: int | None) -> str | None:
     """manifest_digest of the approval_history entry for that revision (the last one if repeated), else None."""
     history = state.get("approval_history") if isinstance(state.get("approval_history"), list) else []
@@ -217,6 +255,7 @@ def check(state: dict[str, object], spec_text: str, review_text: str | None,
             ],
             "stale_title_revision": _title_findings(spec_text, identity["revision"], False, "stale_spec_title_revision",
                                                     last_approved, last_approved_digest),
+            "stale_approval_claims": _stale_approval_claims(spec_text, state, "stale_spec_approval_claim"),
         },
     }
     if review_text is not None:
@@ -225,12 +264,16 @@ def check(state: dict[str, object], spec_text: str, review_text: str | None,
             "stale_title_revision": _title_findings(review_text, identity["revision"], True,
                                                     "stale_review_title_revision", last_approved,
                                                     last_approved_digest),
+            "stale_approval_claims": _stale_approval_claims(review_text, state, "stale_review_approval_claim"),
         }
     report["ok"] = not (
         report["spec"]["stale_identity"] or report["spec"]["missing_added_records"]
-        or report["spec"]["stale_title_revision"]
-        or (review_text is not None and (report["review"]["stale_identity"] or report["review"]["stale_title_revision"]))
+        or report["spec"]["stale_title_revision"] or report["spec"]["stale_approval_claims"]
+        or (review_text is not None and (report["review"]["stale_identity"] or report["review"]["stale_title_revision"]
+                                         or report["review"]["stale_approval_claims"]))
     )
+    report["checks_performed"] = CHECKS_PERFORMED
+    report["not_checked"] = NOT_CHECKED
     return report
 
 
@@ -302,8 +345,13 @@ def main(argv: list[str] | None = None) -> int:
         print(draft(state, full=args.full), end="")
         return 0
     report = check(state, spec_text, review_text, {t.strip() for t in args.require_types.split(",") if t.strip()})
+    # 2.0.3: "ok" is about tokens and IDs; delivery also needs the review HTML seen rendered (exit 3 when only that is missing)
+    report["render"] = render_status(state, Path(args.review) if args.review else None)
+    report["delivery_complete"] = report["ok"] and report["render"]["status"] == "VERIFIED"
+    if report["ok"] and not report["delivery_complete"]:
+        report["delivery_blocked_by"] = f"render NOT_VERIFIED: {report['render']['why']}"
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0 if report["ok"] else 1
+    return 0 if report["delivery_complete"] else 1 if not report["ok"] else 3
 
 
 if __name__ == "__main__":

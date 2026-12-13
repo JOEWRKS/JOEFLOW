@@ -11,6 +11,7 @@ from downstream_v2.authority import DownstreamV2Error, canonical_json
 from downstream_v21.audit import audit_action_contract_v21_against_state
 from downstream_v21.compiler import compile_handoff_definition_v21
 from downstream_v21.semantic_review import build_semantic_review_package_v21
+from freeze_checks import freeze_gate_error
 
 
 COMPILE_USAGE = "python compile_downstream_v2.py STATE_JSON HANDOFF_DEFINITION_JSON"
@@ -69,6 +70,10 @@ def compile_main(arguments: list[str] | None = None) -> int:
     except _CliInputError as error:
         _emit(_error(error.code, error.detail))
         return 2
+    gate = freeze_gate_error(state)  # 2.0.3: the FREEZE consistency gate, as for validate_closure
+    if gate:
+        _emit(_error(gate["code"], gate["detail"]))
+        return 1
     try:
         result = compile_handoff_definition_v21(state, definition)
     except DownstreamV2Error as error:
@@ -100,6 +105,10 @@ def audit_main(arguments: list[str] | None = None) -> int:
     except _CliInputError as error:
         _emit(_error(error.code, error.detail))
         return 2
+    gate = freeze_gate_error(state)  # 2.0.3: the FREEZE consistency gate, as for validate_closure
+    if gate:
+        _emit(_error(gate["code"], gate["detail"]))
+        return 1
     try:
         copy.deepcopy(contract)
         copy.deepcopy(state)
