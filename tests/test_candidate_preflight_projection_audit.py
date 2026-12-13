@@ -148,6 +148,7 @@ class CandidatePreflightTests(unittest.TestCase):
         self.assertEqual(result["stages"], {
             "state_validation": "PASS",
             "semantic_readiness": "PASS",
+            "freeze_consistency": "PASS",  # 2.0.3: FREEZE findings gate READY_FOR_REVIEW, so preflight counts them
             "manifest_review_readiness": "PASS",
             "user_approval": "UNAPPROVED",
         })

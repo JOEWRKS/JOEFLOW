@@ -458,14 +458,35 @@ def _refine_auto_bind(args: argparse.Namespace, view: "state_builders.View", pat
                 cited.add(f"coverage[{match.group(1)}].cells.boundary")
         if record_id.startswith("REQ-"):
             cited.add(f"coverage[{record_id}].cells.boundary")
-    chosen = [address for address in offered if address in cited] or offered[:1]
+    chosen = [address for address in offered if address in cited]
+    alternatives = []
+    if not chosen and offered:
+        # several requirements under the surface and no edited record to go by: take the one whose own text shares
+        # the most words with the refinement (question, statement, the user's words), and say which others there were
+        text = " ".join(str(decision.get(key) or "") for key in ("statement",)) + " " + " ".join(
+            str(getattr(args, name, "") or "") for name in ("question", "words", "statement"))
+        words = set(re.findall(r"[0-9A-Za-z가-힣]{2,}", text.lower()))
+
+        def overlap(address: str) -> int:
+            rid = re.match(r"coverage\[([^\]]+)\]", address).group(1)
+            try:
+                record = view.get(rid, "requirements")
+            except Exception:
+                return 0
+            own = " ".join(str(record.get(key) or "") for key in ("statement", "title", "name"))
+            return len(words & set(re.findall(r"[0-9A-Za-z가-힣]{2,}", own.lower())))
+
+        ranked = sorted(offered, key=lambda address: -overlap(address))  # stable: ties keep the surface's order
+        chosen, alternatives = ranked[:1], ranked[1:]
     for address in chosen:
         patch.setdefault("cells", []).append({"cell": address, "add": [{"record_id": decision_id, "pointer": "/statement"}]})
         report.setdefault("cells", []).append(address)
     if chosen:
         report["auto_bound"] = {"decision": decision_id, "cells": chosen,
                                 "why": ("the requirement whose coverage cites the edited record" if cited & set(chosen)
-                                        else "the first Core boundary cell of the touched surface"),
+                                        else "of the touched surface's requirements, the one whose text shares the "
+                                             "most words with the refinement"),
+                                **({"ambiguous": True, "alternatives": alternatives} if alternatives else {}),
                                 "override": "rerun with --bind coverage[REQ-…].cells.boundary to choose the cell"}
 
 

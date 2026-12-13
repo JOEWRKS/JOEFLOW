@@ -4,7 +4,7 @@
 
 ## 2.0.3 후보 (미게시) — 실제 프로젝트 사후 검토 결함 수정
 
-게시하지 않았습니다(VERSION은 2.0.2, 태그·릴리스·설치 없음). 입력은 한 실제 프로젝트의 사후 검토가 찾은 JOEFLOW 결함 7개입니다. 그 프로젝트 기록은 비공개라 저장소에 넣지 않았고, 재현 시험 `tests/test_atelier_postmortem_203.py`는 로컬 폴더 `tests/fixtures/local/`(gitignore)가 없으면 이유를 밝혀 건너뜁니다. 같은 장치의 합성 시험 `tests/test_postmortem_mechanisms_203.py`는 항상 돕니다. 기록은 [evals/atelier-postmortem-20261213/report.md](evals/atelier-postmortem-20261213/report.md)에 있습니다.
+게시하지 않았습니다(VERSION은 2.0.2, 태그·릴리스·설치 없음). 입력은 한 실제 프로젝트의 사후 검토가 찾은 JOEFLOW 결함 7개입니다. 그 프로젝트 기록은 비공개라 저장소에 넣지 않았고, 재현 시험 `tests/test_atelier_postmortem_203.py`는 로컬 폴더 `tests/fixtures/local/`(gitignore)가 없으면 이유를 밝혀 건너뜁니다. 같은 장치의 합성 시험 `tests/test_postmortem_mechanisms_203.py`는 항상 돕니다. 기록은 [evals/atelier-postmortem-20261213/report.md](evals/atelier-postmortem-20261213/report.md)에 있습니다. 대조군이 있는 행동 시험(시나리오 3개 × 버전별 4회, 눈가림 채점 3명)에서 2.0.2는 1/12, 이 후보는 12/12였습니다.
 
 **바뀐 것**
 
@@ -12,7 +12,7 @@
   - STATE 전이표와 흐름·규칙·AC 문장의 "X로 남는다" 모순, 그리고 도달할 수 없는 상태.
   - 사용자가 정하지 않은 돈·상태 기본값: 시간·금액·횟수 값, 재고 차감 시점, 자동 취소·환불·만료.
   - 사용자 결정문에 들어간 에이전트 세부(`agent_detail_in_user_statement`).
-  - 발견이 있으면 다음이 모두 막힙니다: `validate_closure`(closed false), `check_approval`·`record_approval`, `open_revision --status READY_FOR_REVIEW`, downstream 진입점 `compile_downstream_v2`·`audit_downstream_v2`·`verify_runtime_v2`(`FREEZE_CHECK_FINDINGS`).
+  - 발견이 있으면 다음이 모두 막힙니다: `validate_closure`(closed false), `check_approval`·`record_approval`, `open_revision --status READY_FOR_REVIEW`, downstream 진입점 `compile_downstream_v2`·`audit_downstream_v2`·`verify_runtime_v2`(`FREEZE_CHECK_FINDINGS`). 읽기 전용 후보 preflight도 발견을 세어 FAIL을 냅니다(`stages.freeze_consistency`).
 - (2) 결정에 선택 필드 `agent_proposed_defaults`를 두었습니다. 사용자 결정에만 둘 수 있고, 돈·상태 값은 거절합니다.
   - 승인 매니페스트가 따로 나열합니다. 키는 비어 있지 않을 때만 생기므로 기존 digest는 바뀌지 않습니다.
   - 보호 코어(스키마·`state_validation_v2`·`approval_v2`)와 `grill_v2` 필드 목록을 바꿨고 `PROTECTED_CORE_BLOBS` 해시를 갱신했습니다. 사용자 승인 사항입니다.
@@ -25,7 +25,7 @@
   - `projection_check.py`는 승인된 revision을 "승인 대기"라고 부르는 문장을 찾습니다.
   - 새 `render_check.py` 영수증이 없거나 낡았으면 종료 코드 3과 `delivery_complete: false`를 냅니다. 사용자 승인 사항입니다.
 - (6) `new_records.py refine`: 화면을 보고 고른 시각 조정 하나를 명령 하나로 기록합니다.
-  - 질문·VISUAL_REFINEMENT 결정·표면 연결·칸 자동 묶음(`auto_bound`)·문구 수정을 한 번에 합니다.
+  - 질문·VISUAL_REFINEMENT 결정·표면 연결·칸 자동 묶음(`auto_bound`)·문구 수정을 한 번에 합니다. 후보 칸이 여럿이면 문구가 가장 많이 겹치는 요구사항을 고르고 `ambiguous`·`alternatives`로 알립니다.
   - 돈·상태 값, 위험 플래그, 되돌리기 어려운 변경은 거절합니다.
   - 기본 materiality는 MATERIAL이어서 사용자 결정과 승인이 필요합니다. 사용자 승인 사항입니다.
   - 그 밖에 `check_approval.py`의 `present_to_user`, 승인 전 코드 기록 `mark_code_ahead.py`, 그리고 `approval_status` 요약의 "Code is ahead of approval"이 생겼습니다.

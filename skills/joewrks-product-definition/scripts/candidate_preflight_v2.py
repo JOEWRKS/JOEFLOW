@@ -20,6 +20,7 @@ from authority_binding_v2 import (
     load_binding_contracts,
 )
 from build_approval_manifest import _finish, _reject_constant
+from freeze_checks import freeze_check
 from state_validation_v2 import evaluate_closure_v2, validate_state_v2
 
 
@@ -323,6 +324,16 @@ def preflight_state(candidate_path: Path | str, canonical_path: Path | str | Non
         metrics = {name: count for name, count in closure.get("metrics", {}).items() if isinstance(count, int)}
     blocking_metrics = {name: count for name, count in metrics.items() if count}
     findings = _validation_findings(state, errors) + _readiness_findings(state, blocking_metrics)
+    # the FREEZE consistency checks gate READY_FOR_REVIEW and closure; a preflight that ignored them would say PASS
+    # for a candidate open_revision.py then refuses
+    freeze = freeze_check(state) if not errors and state.get("schema_version") == "0.2.0" else {"findings": []}
+    for found in freeze.get("findings", []):
+        findings.append({
+            "id": f"FREEZE-{len(findings) + 1:04d}", "code": found.get("code"), "object_id": found.get("record"),
+            "pointer": found.get("pointer"), "actual": found.get("value") or found.get("sentence"),
+            "allowed_types": None, "cause": found.get("message"),
+            "next_action": found.get("next_action") or "FIX_THE_RECORDS_OR_ASK_THE_USER_THEN_RERUN",
+        })
 
     manifest_ready = False
     if not errors and not blocking_metrics:
@@ -344,7 +355,8 @@ def preflight_state(candidate_path: Path | str, canonical_path: Path | str | Non
     approval = state.get("approval") if isinstance(state.get("approval"), dict) else {}
     project = state.get("project") if isinstance(state.get("project"), dict) else {}
     closure = evaluate_closure_v2(state)
-    overall = "PASS" if not errors and not blocking_metrics and manifest_ready else "FAIL"
+    freeze_count = len(freeze.get("findings", []))
+    overall = "PASS" if not errors and not blocking_metrics and manifest_ready and not freeze_count else "FAIL"
     candidate_after = candidate.read_bytes()
     canonical_after = canonical.read_bytes() if canonical is not None else None
     return {
@@ -363,6 +375,7 @@ def preflight_state(candidate_path: Path | str, canonical_path: Path | str | Non
         "stages": {
             "state_validation": "PASS" if not errors else "FAIL",
             "semantic_readiness": "PASS" if not blocking_metrics else "FAIL",
+            "freeze_consistency": "PASS" if not freeze_count else "FAIL",
             "manifest_review_readiness": "PASS" if manifest_ready else "NOT_READY",
             "user_approval": "APPROVED" if approval.get("status") == "APPROVED" else "UNAPPROVED",
         },
@@ -371,6 +384,7 @@ def preflight_state(candidate_path: Path | str, canonical_path: Path | str | Non
         "summary": {
             "validation_error_count": len(errors),
             "blocking_metric_count": len(blocking_metrics),
+            "freeze_finding_count": freeze_count,
             "finding_count": len(findings),
         },
         "next_action": "PRESENT_EXACT_MANIFEST_FOR_USER_REVIEW" if overall == "PASS" else "CORRECT_REPORTED_CANDIDATE_FINDINGS_AND_RERUN",

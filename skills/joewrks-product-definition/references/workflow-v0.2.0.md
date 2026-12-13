@@ -145,7 +145,7 @@ Before asking for approval of a native V2 candidate, run:
 python <skill>/scripts/preflight_state_candidate.py CANDIDATE_STATE_JSON [--canonical CANONICAL_STATE_JSON]
 ```
 
-The command is read-only. It reports exact validation, semantic-readiness, binding, manifest-review-readiness, and approval-stage findings as `joewrks.state-candidate-preflight/1.0`. A `READY_FOR_REVIEW` / `UNAPPROVED` candidate may pass preflight without fabricating approval; actual approval remains a separate user-authority step.
+The command is read-only. It reports exact validation, semantic-readiness, binding, manifest-review-readiness, and approval-stage findings as `joewrks.state-candidate-preflight/1.0`; 2.0.3 adds the FREEZE consistency findings (`stages.freeze_consistency`, `summary.freeze_finding_count`), so a candidate that `open_revision.py --status READY_FOR_REVIEW` would refuse does not pass preflight. A `READY_FOR_REVIEW` / `UNAPPROVED` candidate may pass preflight without fabricating approval; actual approval remains a separate user-authority step.
 
 ## Planning projection audit and recovery
 
@@ -238,4 +238,4 @@ python <skill-directory>/scripts/new_records.py --state STATE --patch PATCH refi
   --words "<the user's words>" [--agent-default "LABEL=STATEMENT" ...] [--edit "RULE-003::<old text>=><new text>" ...] [--bind CELL]
 ```
 
-It writes the RESOLVED question, a `USER_DECISION` of `decision_type` `VISUAL_REFINEMENT`, the surfaces' `decision_refs`, its own coverage binding (`auto_bound`: the Core boundary cell of the requirement whose coverage cites an edited record, else the surface's first; `--bind` chooses instead), and each `--edit` (text that must occur once in that record). It refuses money/state parameters, risk flags and costly-to-reverse changes: those go through `question` and `resolve`. Several `refine` runs in one patch are one revision, approved once; `check_approval.py` lists them as `visual_refinements`. Code written for them before that approval is recorded with `mark_code_ahead.py`.
+It writes the RESOLVED question, a `USER_DECISION` of `decision_type` `VISUAL_REFINEMENT`, the surfaces' `decision_refs`, its own coverage binding (`auto_bound`: the Core boundary cell of the requirement whose coverage cites an edited record; with no edited record, the one of the surface's requirements whose text shares the most words with the refinement, reported with `ambiguous: true` and the `alternatives` when the surface stands on more than one: check it, and `--bind` to choose instead), and each `--edit` (text that must occur once in that record). It refuses money/state parameters, risk flags and costly-to-reverse changes: those go through `question` and `resolve`. Several `refine` runs in one patch are one revision, approved once; `check_approval.py` lists them as `visual_refinements`. Code written for them before that approval is recorded with `mark_code_ahead.py`.

@@ -106,6 +106,13 @@ class D1FreezeConsistency(PostmortemCase):
         self.assertEqual(code, 1, out + err)
         self.assertEqual(json.loads(out)["error"]["code"], "FREEZE_CHECK_FINDINGS")
 
+    def test_candidate_preflight_counts_freeze_findings(self):
+        # the read-only preflight said PASS for a candidate that READY_FOR_REVIEW and closure then refused
+        code, result = self.run_json("preflight_state_candidate.py", self.fixture("state-rev17-ready.json", "state.json"))
+        self.assertEqual(result["overall_status"], "FAIL", result.get("summary"))
+        self.assertEqual(result["stages"]["freeze_consistency"], "FAIL")
+        self.assertGreater(result["summary"]["freeze_finding_count"], 0)
+
 
 class D2AgentProposedDefaults(PostmortemCase):
     """Details the agent filled in were written into the user's decision as if the user had said them."""
@@ -284,6 +291,21 @@ class D6VisualRefinement(PostmortemCase):
         self.run_json("mark_code_ahead.py", state, "--what", "abc1234 style.css", "--write", expect=0)
         _, status = self.run_json("approval_status.py", state, expect=0)
         self.assertIn(f"Code is ahead of approval: rev {case['to_revision']} {case['decision']}", status["summary"])
+
+    def test_refine_without_edits_binds_the_matching_requirement(self):
+        # the surface stands on two requirements; with no edited record the first one (the catalog grid) was taken
+        case = CASES["d6"]
+        state = self.fixture("state-rev44.json", "state.json")
+        args, kept = list(case["args"]), []
+        while args:
+            item = args.pop(0)
+            if item == "--edit":
+                args.pop(0)
+                continue
+            kept.append(item)
+        _, report = self.run_json("new_records.py", "--state", state, "--patch", "p.json", *kept, expect=0)
+        self.assertEqual(report["auto_bound"]["cells"], case["bound_without_edit"])
+        self.assertTrue(report["auto_bound"].get("ambiguous"), report["auto_bound"])
 
     def test_refine_refuses_money_state(self):
         state = self.fixture("state-rev44.json", "state.json")
