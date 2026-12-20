@@ -7,7 +7,7 @@
 
 ## 1. Summary
 
-- Program version: **`v2.1.0`**
+- Program version: **`v2.1.1`**
 - Runtime skill/package ID: **`joewrks-product-definition`**
 - Authoritative source: **`product-definition/<project-slug>/state.json`**
 - Mission: product planning tool that defines what to build before implementation (websites, apps, games, workflows, redesigns)
@@ -36,11 +36,11 @@ The Markdown and HTML files are projections; `state.json` stays authoritative. H
 
 Use it for a new product, a change to an existing product, or a mismatch between approved meaning and implementation. Requires Git and Python 3 (examples use Windows PowerShell). Install the entire `skills/joewrks-product-definition/` directory; never copy only `SKILL.md` or overwrite an existing install without inspection.
 
-Codex plain copy of release `v2.1.0`. Run it in an empty folder; it stops without copying if the clone fails (for example, a `JOEFLOW` folder is already there) or an install already exists:
+Codex plain copy of release `v2.1.1`. Run it in an empty folder; it stops without copying if the clone fails (for example, a `JOEFLOW` folder is already there) or an install already exists:
 
 ```powershell
 & {
-  git clone --branch v2.1.0 https://github.com/JOEWRKS/JOEFLOW.git JOEFLOW
+  git clone --branch v2.1.1 https://github.com/JOEWRKS/JOEFLOW.git JOEFLOW
   if ($LASTEXITCODE -ne 0) { throw "git clone이 실패했습니다. 빈 폴더에서 다시 실행하세요(이미 JOEFLOW 폴더가 있으면 clone하지 않습니다)." }
 
   $joeflowSource = (Resolve-Path '.\JOEFLOW\skills\joewrks-product-definition').Path
@@ -97,7 +97,7 @@ Sequence: JOENESS organizes work → JOEFLOW defines the product → JOEDESIGN c
 - Never replaces user approval; AI-generated approvals or approval timestamps are prohibited
 - Material ambiguity found during implementation re-enters the affected Product Definition scope; clear code defects stay code defects
 - Unobserved results stay `NOT VERIFIED`; semantic review repeatability stays `NOT_MEASURED` and cannot approve new decisions
-- Program version `2.1.0` is independent of state and contract versions; frozen historical contracts keep their meaning
+- Program version `2.1.1` is independent of state and contract versions; frozen historical contracts keep their meaning
 
 References: [Program architecture (Korean)](PROGRAM_ARCHITECTURE.md) · [Current V2 workflow](skills/joewrks-product-definition/references/workflow-v0.2.0.md) · [Implementation mismatch re-entry procedure](skills/joewrks-product-definition/references/reentry-workflow-v0.2.0.md) · [Regression environment (Korean)](docs/regression-environment.md) · [Quickstart (Korean)](docs/QUICKSTART.md) · [Security (Korean)](SECURITY.md) · [Changelog](CHANGELOG.md)
 
@@ -106,7 +106,7 @@ References: [Program architecture (Korean)](PROGRAM_ARCHITECTURE.md) · [Current
 <a name="korean"></a>
 **한국어**
 
-- 프로그램 버전: **`v2.1.0`**
+- 프로그램 버전: **`v2.1.1`**
 - 런타임 skill/package ID: **`joewrks-product-definition`**
 - 제품 기준 원본: **`product-definition/<project-slug>/state.json`**
 
@@ -144,6 +144,6 @@ References: [Program architecture (Korean)](PROGRAM_ARCHITECTURE.md) · [Current
 - 사용자 승인 대체 불가, AI의 승인·승인 시각 생성 금지
 - 구현 중 중요 미결정은 해당 범위 재진입, 명확한 코드 결함은 제품 결정으로 바꾸지 않음
 - 미확인 결과는 `NOT VERIFIED`, 의미 검토 반복 신뢰도는 `NOT_MEASURED`
-- 프로그램 버전 `2.1.0`는 내부 상태·계약 버전과 독립
+- 프로그램 버전 `2.1.1`는 내부 상태·계약 버전과 독립
 
 상세: [프로그램 구조](PROGRAM_ARCHITECTURE.md) · [빠른 시작](docs/QUICKSTART.md) · [보안](SECURITY.md) · [회귀 환경](docs/regression-environment.md) · [변경 기록](CHANGELOG.md)
