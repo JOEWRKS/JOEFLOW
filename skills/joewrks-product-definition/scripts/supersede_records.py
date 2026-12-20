@@ -4,7 +4,8 @@
 For each OLD=NEW pair the OLD record becomes SUPERSEDED by NEW, every current
 record that still names OLD is re-pointed to NEW, and coverage bindings on OLD
 are moved to NEW at the same pointer. Historical (SUPERSEDED or RETIRED)
-records keep their references. Apply and validate the patch with open_revision.py.
+records keep their references. Free text is not rewritten: `text_to_reread` lists the
+CURRENT sentences that still name OLD (2.1.1), for the author to reread now. Apply and validate the patch with open_revision.py.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from typing import Any
 from approval_v2 import _SET_FIELDS
 from binding_diagnostics import iter_coverage_cells
 from cli_output import use_utf8_stdio
+from freeze_checks import live_text_naming
 
 
 HISTORICAL = {"SUPERSEDED", "RETIRED"}
@@ -93,7 +95,8 @@ def supersede(state: dict[str, Any], patch: dict[str, Any], mapping: dict[str, s
     missing = sorted({old for old in mapping if old not in view} | {new for new in mapping.values() if new not in view})
     if missing:
         raise ValueError(f"IDs not found in state or patch: {missing}; add NEW records to the patch first")
-    report: dict[str, Any] = {"superseded": [], "repointed": {}, "cells": [], "provenance_to_review": []}
+    report: dict[str, Any] = {"superseded": [], "repointed": {}, "cells": [], "provenance_to_review": [],
+                              "text_to_reread": []}
 
     for old, new in mapping.items():
         location, record = view[old]
@@ -116,6 +119,18 @@ def supersede(state: dict[str, Any], patch: dict[str, Any], mapping: dict[str, s
         if changes:
             _put(patch, location, rewritten)
             report["repointed"][record_id] = changes
+
+    # 2.1.1: the sentences are not re-pointed (they may mean the old behaviour); list them for the author to reread
+    overlay = {"evidence": [], "surface_manifest": {"records": []}, "objects": {}}
+    for location, record in _records(state, patch).values():
+        if location.startswith("objects."):
+            overlay["objects"].setdefault(location.split(".", 1)[1], []).append(record)
+    report["text_to_reread"] = live_text_naming(overlay, dict(mapping))
+    if report["text_to_reread"]:
+        report["text_to_reread_note"] = ("these CURRENT sentences still name a superseded ID; reread each against "
+                                         "its replacement and edit it in this patch (new_records.py edit … "
+                                         "--replace-text), or mark the mention historical ('replaces DEC-…', "
+                                         "'DEC-…을 대체'). freeze_checks blocks READY_FOR_REVIEW until then")
 
     for spec in iter_coverage_cells(state):
         cell = spec["cell"]

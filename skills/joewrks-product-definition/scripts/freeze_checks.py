@@ -23,6 +23,15 @@ Two checks read the prose of CURRENT FREEZE records:
                      own agent_proposed_defaults but in none of the user-side texts (the question, its
                      options, the recorded answer): the agent's detail written as if the user had said it.
 
+  stale_references   (2.1.1) a CURRENT record's free text (statement, assertion, paths, purpose, …) that names a
+                     record ID whose status is SUPERSEDED or RETIRED ("배너는 DEC-012 그대로" after DEC-012 was
+                     superseded): supersede_records.py moves the structured references, not the sentences. Exempt: the
+                     record that superseded the named ID, and a mention marked historical (see HISTORICAL_MARKERS).
+  delegations        (2.1.1) a sentence that hands a behaviour quantity (a length, duration, speed, count, interval, …)
+                     to design or implementation ("배너 고정 길이는 DESIGN이 정한다") without saying what
+                     must stay true of it ("지킬 것: 배너 고정은 모든 화면 폭에서 0보다 길다"). Design may otherwise set
+                     the value to 0 and remove the behaviour the record states.
+
 All are text heuristics. They find the named shapes; they do not prove the absence of
 other contradictions or defaults. The report says what was read and what was not
 ("limits"), and a finding is fixed in the records (or by asking the user), never by
@@ -34,7 +43,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-CHECK_VERSION = "freeze-checks/1"
+CHECK_VERSION = "freeze-checks/2"
 
 PROSE_FIELDS = {
     "flows": ("entry", "preconditions", "paths", "outcomes"),
@@ -61,6 +70,19 @@ LIMITS = [
     "amount, is not reported",
     "a value counts as decided when a CURRENT user-backed decision (or its question's recorded answer, or the "
     "user's own INTENT/PREFERENCE evidence) contains the same value; an agent_proposed_defaults entry never counts for money/state values",
+    "stale_references reads CURRENT records of the objects groups except unknowns (a resolved question is "
+    "history); evidence, surfaces and projections are not read. An ID counts as historical when the record superseded "
+    "it, or the mention carries a marker: 'replaces/supersedes/superseded/retired/was/formerly/previously ID', "
+    "'(superseded) ID', 'ID (superseded|retired|대체됨|폐기됨)', '대체된/폐기된/이전 ID', 'ID을/를 대체|대신|폐기'. "
+    "A stale meaning written without the ID ('the previous banner') is not detected",
+    "delegations recognises 'DESIGN/JOEDESIGN/디자인/시각 규칙/구현/implementation 이/가 정한다·맡는다', "
+    "'…에 맡긴다', '…은/는 DESIGN(의 몫)', 'design/implementation decides|sets|chooses', 'left to/up to design', "
+    "'is DESIGN's' and 'Delegated:/위임:'; only a sentence that also names a behaviour quantity (길이, 시간, 속도, "
+    "횟수, 간격, 구간, 지연, 주기, 개수, 장 수, length, duration, speed, delay, interval, count, number of, timing, "
+    "frequency) needs an invariant. Delegated layout, size, shape, font, colour, easing or compression is listed "
+    "(delegated_items) but not flagged. An invariant is a marker in the same or the next sentence: '지킬 것:', "
+    "'keeps:', '불변:', 'must stay', or a bound ('0보다', '> 0', '≥', 'at least', '최소', 'N… 이상', '없애지 않', "
+    "'사라지지 않', 'never 0', 'must exist'); whether the invariant is the right one is not checked",
     "agent_details compares only numbers (with or without a unit, e.g. '600px', '3') and quoted phrases of a "
     "decision's agent_proposed_defaults with its statement; the same detail reworded in plain words "
     "('the usual phone width') is not detected",
@@ -395,6 +417,199 @@ def material_default_findings(state: dict[str, Any]) -> tuple[list[dict[str, Any
     return findings, {"prose_strings_read": scanned, "decided_parameters": len(decided)}
 
 
+# ------------------------------------------------------------------ stale_references (2.1.1)
+
+# ASCII boundaries: a Korean particle follows an ID directly ("DEC-001과", "DEC-001을")
+RECORD_ID = re.compile(r"(?<![A-Za-z0-9_-])([A-Z]{2,6}-\d{1,5})(?![A-Za-z0-9_-])")
+HISTORICAL_MARKERS = {
+    "before": re.compile(
+        r"(?:\b(?:replaces|replaced|supersedes|superseded|retired|was|formerly|previously|old)\b|대체된|폐기된|이전|예전|옛)"
+        r"\s*(?:\([^)]{0,20}\))?\s*\)?\s*[:：(\[\"“'‘]?\s*$", re.I),
+    "after": re.compile(
+        r"^\s*(?:\(\s*(?:superseded|retired|replaced|대체됨|폐기됨|대체|폐기)[^)]{0,20}\)"
+        r"|(?:을|를|은|는)?\s*(?:대체|대신|폐기)|\s*(?:is|was)\s+(?:superseded|replaced|retired))", re.I),
+}
+_NOT_TEXT_KEYS = {"id", "status", "superseded_by", "supersedes", "materiality", "decided_by", "resolution_mode",
+                  "decision_authority", "decision_type", "classification"}
+
+
+def _free_text(value: Any, path: str):
+    """(pointer, text) of the free text of a record: no bare-ID strings (reference lists), no status/ref fields."""
+    if isinstance(value, str):
+        if not RECORD_ID.fullmatch(value.strip()):
+            yield path, value
+    elif isinstance(value, list):
+        for position, item in enumerate(value):
+            yield from _free_text(item, f"{path}/{position}")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key in _NOT_TEXT_KEYS or key.endswith("_refs") or key.endswith("_ref") or key == "affects":
+                continue
+            yield from _free_text(item, f"{path}/{key}")
+
+
+def historical_mention(text: str, start: int, end: int) -> bool:
+    """True when the ID at text[start:end] is marked as a past reference ('replaces DEC-012', 'DEC-012을 대체')."""
+    return bool(HISTORICAL_MARKERS["before"].search(text[max(0, start - 24):start])
+                or HISTORICAL_MARKERS["after"].search(text[end:end + 24]))
+
+
+def text_mentions(record: dict[str, Any], ids) -> list[dict[str, Any]]:
+    """Non-historical mentions of `ids` in the free text of one record: [{pointer, id, sentence}]."""
+    wanted = set(ids)
+    found = []
+    for pointer, text in _free_text(record, ""):
+        for match in RECORD_ID.finditer(text):
+            rid = match.group(1)
+            if rid not in wanted or historical_mention(text, match.start(), match.end()):
+                continue
+            sentence = text
+            for offset, part in _sentences(text):
+                if offset > match.start():
+                    break
+                sentence = part
+            found.append({"pointer": pointer, "id": rid, "sentence": sentence.strip()[:240]})
+    return found
+
+
+def _all_records(state: dict[str, Any]):
+    objects = state.get("objects") if isinstance(state.get("objects"), dict) else {}
+    for group, records in objects.items():
+        for record in records or []:
+            if isinstance(record, dict) and isinstance(record.get("id"), str):
+                yield group, record
+    for record in state.get("evidence") or []:
+        if isinstance(record, dict) and isinstance(record.get("id"), str):
+            yield "evidence", record
+    manifest = state.get("surface_manifest") if isinstance(state.get("surface_manifest"), dict) else {}
+    for record in manifest.get("records") or []:
+        if isinstance(record, dict) and isinstance(record.get("id"), str):
+            yield "surfaces", record
+
+
+def replacement_of(inactive: dict[str, dict[str, Any]], rid: str) -> str | None:
+    """The live record a superseded ID ends at, following superseded_by; None if retired or unknown."""
+    seen = set()
+    current = rid
+    while current in inactive and current not in seen:
+        seen.add(current)
+        nxt = inactive[current].get("superseded_by")
+        if not isinstance(nxt, str):
+            return None
+        current = nxt
+    return current if current != rid and current not in inactive else None
+
+
+def live_text_naming(state: dict[str, Any], mapping: dict[str, str | None]) -> list[dict[str, Any]]:
+    """CURRENT records whose free text still names an ID of `mapping` (old -> new or None), the superseding record
+    and historical mentions left out: what the author rereads when the IDs are superseded or retired."""
+    rows = []
+    for group, record in _all_records(state):
+        if group in {"unknowns", "evidence", "surfaces"} or record.get("status") in INACTIVE or record["id"] in mapping:
+            continue
+        ids = {old for old, new in mapping.items() if new != record["id"]}
+        for mention in text_mentions(record, ids):
+            rows.append({"id": record["id"], "pointer": mention["pointer"], "names": mention["id"],
+                         "now": mapping.get(mention["id"]), "sentence": mention["sentence"]})
+    return rows
+
+
+def stale_reference_findings(state: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    inactive = {r["id"]: r for _, r in _all_records(state) if r.get("status") in INACTIVE}
+    findings, read = [], 0
+    for group, record in _all_records(state):
+        if group in {"unknowns", "evidence", "surfaces"} or record.get("status") in INACTIVE:
+            continue
+        read += 1
+        superseded_here = {rid for rid, old in inactive.items() if old.get("superseded_by") == record["id"]}
+        for mention in text_mentions(record, set(inactive) - superseded_here - {record["id"]}):
+            rid = mention["id"]
+            status = inactive[rid].get("status")
+            replacement = replacement_of(inactive, rid)
+            findings.append({
+                "check": "stale_references", "code": "stale_id_in_text", "record": record["id"],
+                "pointer": mention["pointer"], "value": rid, "stale_status": status, "replacement": replacement,
+                "sentence": mention["sentence"],
+                "message": f"{record['id']}{mention['pointer']} names {rid}, which is {status}"
+                           + (f" (now {replacement})" if replacement else "")
+                           + ": the sentence may still describe the old behaviour",
+                "next_action": (f"reread {record['id']} against {replacement}; write what it means now "
+                                f"(new_records.py edit {record['id']} --replace-text …), or mark the mention historical "
+                                f"('replaces {rid}', '{rid}을 대체')") if replacement else
+                               (f"reread {record['id']}: {rid} is {status}; drop or restate the reference, or mark it "
+                                f"historical ('replaces {rid}')"),
+            })
+    return findings, {"current_records_read": read, "inactive_ids": len(inactive)}
+
+
+# ------------------------------------------------------------------ delegations (2.1.1)
+
+DELEGATION = re.compile(
+    r"(?:JOE)?DESIGN\)?\s*(?:이|가|에서|이\s*먼저)?\s*(?:정한다|정함|정하고|정해|맡는다|맡고|결정한다)"
+    r"|(?:디자인|시각\s*규칙|구현|IMPLEMENTATION)\)?\s*(?:이|가|에서)\s*(?:정한다|정함|정하고|정해|맡는다|맡고|결정한다)"
+    r"|(?:(?:JOE)?DESIGN|디자인|시각\s*규칙|구현|IMPLEMENTATION)\)?\s*(?:에|에게)\s*맡"
+    r"|(?:은|는)\s*(?:시각\s*규칙\s*\(\s*)?(?:JOE)?DESIGN\)?\s*(?:의\s*몫|몫|[.;。]|$)"
+    r"|\b(?:design|implementation)\s+(?:decides|chooses|sets|picks|owns)\b"
+    r"|\b(?:left|up)\s+to\s+(?:the\s+)?(?:design|implementation)\b|\bis\s+DESIGN'?s\b"
+    r"|(?:^|\s)(?:Delegated|위임)\s*:", re.I)
+QUANTITY = re.compile(
+    r"길이|시간|속도|횟수|간격|구간|지연|주기|개수|장\s*수|"
+    r"\b(?:length|duration|speed|delay|interval|count|number of|timing|frequency|how long)\b", re.I)
+INVARIANT = re.compile(
+    r"지킬\s*것|\bkeeps?\s*:|불변\s*:|\bmust stay\b|\binvariant\s*:|0\s*보다|>\s*0|≥|\bat least\b|최소|"
+    r"\d+\s*\S{0,4}\s*이상|없애지\s*않|사라지지\s*않|\bnever\s+(?:0|zero)\b|\bmust exist\b", re.I)
+DELEGATING_GROUPS = ("decisions",) + tuple(PROSE_FIELDS)
+
+
+def _delegating_texts(state: dict[str, Any]):
+    for record in _records(state, "decisions"):
+        if isinstance(record.get("statement"), str):
+            yield record.get("id"), "/statement", record["statement"]
+    yield from _prose(state)
+
+
+def delegated_items(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every delegation sentence of the CURRENT records: what is handed over and what must stay true of it."""
+    items = []
+    for record_id, pointer, text in _delegating_texts(state):
+        sentences = list(_sentences(text))
+        for position, (_, sentence) in enumerate(sentences):
+            match = DELEGATION.search(sentence)
+            if not match:
+                continue
+            following = sentences[position + 1][1] if position + 1 < len(sentences) else ""
+            invariant = INVARIANT.search(sentence) or INVARIANT.search(following)
+            keeps = None
+            if invariant:
+                where = sentence if INVARIANT.search(sentence) else following
+                keeps = where[invariant.start():].strip()[:200] if re.match(r"지킬|keep|불변|must stay|invariant",
+                                                                            invariant.group(0), re.I) else where.strip()[:200]
+            items.append({"record": record_id, "pointer": pointer, "sentence": sentence.strip()[:240],
+                          "quantity": bool(QUANTITY.search(sentence[:match.start()] + " " + sentence[match.end():])),
+                          "keeps": keeps})
+    return items
+
+
+def delegation_findings(state: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    items = delegated_items(state)
+    findings = []
+    for item in items:
+        if not item["quantity"] or item["keeps"]:
+            continue
+        findings.append({
+            "check": "delegations", "code": "delegated_value_without_invariant", "record": item["record"],
+            "pointer": item["pointer"], "value": item["sentence"][:120], "sentence": item["sentence"],
+            "message": f"{item['record']}{item['pointer']} hands a behaviour quantity to design/implementation without "
+                       "saying what must stay true of it; a value of 0 (or none) would remove the behaviour the record "
+                       "states",
+            "next_action": f"add the bound to {item['record']} right after the sentence: '지킬 것: <불변 조건>' / "
+                           "'keeps: <invariant>' (e.g. '지킬 것: 배너 고정은 모든 화면 폭에서 0보다 길다'); if the "
+                           "bound is product behaviour the user has not stated, ask the user",
+        })
+    return findings, {"delegations": len(items), "with_invariant": sum(1 for i in items if i["keeps"]),
+                      "quantity_delegations": sum(1 for i in items if i["quantity"])}
+
+
 # ------------------------------------------------------------------ combined
 
 DETAIL = re.compile(r"(?<![\w.-])(\d+(?:[.,]\d+)?)\s*(px|rem|em|ms|vw|vh|pt|dp|%|[a-zA-Z]{1,5}\b|[가-힣]{1,2})?"
@@ -463,11 +678,15 @@ def freeze_check(state: dict[str, Any]) -> dict[str, Any]:
     flow, flow_coverage = state_flow_findings(state)
     defaults, default_coverage = material_default_findings(state)
     details, detail_coverage = agent_detail_findings(state)
+    stale, stale_coverage = stale_reference_findings(state)
+    delegations, delegation_coverage = delegation_findings(state)
     return {
         "version": CHECK_VERSION, "applied": True,
-        "findings": flow + defaults + details,
-        "counts": {"state_flow": len(flow), "material_defaults": len(defaults), "agent_details": len(details)},
-        "read": {"state_flow": flow_coverage, "material_defaults": default_coverage, "agent_details": detail_coverage},
+        "findings": flow + defaults + details + stale + delegations,
+        "counts": {"state_flow": len(flow), "material_defaults": len(defaults), "agent_details": len(details),
+                   "stale_references": len(stale), "delegations": len(delegations)},
+        "read": {"state_flow": flow_coverage, "material_defaults": default_coverage, "agent_details": detail_coverage,
+                 "stale_references": stale_coverage, "delegations": delegation_coverage},
         "limits": LIMITS,
     }
 

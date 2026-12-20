@@ -13,7 +13,7 @@ from approval_status import approval_status
 from candidate_preflight_v2 import readiness_summary
 from cli_output import use_utf8_stdio
 from explain_state_errors import explain
-from freeze_checks import freeze_check
+from freeze_checks import INACTIVE, _all_records, freeze_check, live_text_naming
 from project_pin import schema_message, version_report
 from revision_v2 import LIFECYCLE_STATUSES, RevisionError, open_revision
 from state_validation_v2 import semantic_readiness_metrics
@@ -65,6 +65,15 @@ def main(argv: list[str] | None = None) -> int:
             f"revision {before['definition_revision']} was never approved; its changes will reach the user "
             "only inside the next Approval Manifest"
         )
+    # 2.1.1: IDs this revision supersedes or retires that CURRENT sentences still name (reread them now; at
+    # READY_FOR_REVIEW freeze_checks stale_references blocks the same mentions)
+    was_live = {r["id"] for _, r in _all_records(state) if r.get("status") not in INACTIVE}
+    ended = {r["id"]: r.get("superseded_by") for _, r in _all_records(candidate)
+             if r.get("status") in INACTIVE and r["id"] in was_live}
+    if ended:
+        mentions = live_text_naming(candidate, ended)
+        if mentions:
+            report["text_to_reread"] = mentions
     validation = explain(candidate)
     report["validation_errors"] = validation["errors"]
     notice = version_report(path, state)["notice"]
@@ -88,8 +97,9 @@ def main(argv: list[str] | None = None) -> int:
             ready = False
             report["freeze_findings"] = check["findings"]
             report["freeze_message"] = (
-                "READY_FOR_REVIEW is the FREEZE point: a STATE table that a FLOW/AC/RULE sentence contradicts, or a "
-                "money/state default no user decision states, must be settled first. Fix the records in the patch, "
+                "READY_FOR_REVIEW is the FREEZE point: a STATE table that a FLOW/AC/RULE sentence contradicts, a "
+                "money/state default no user decision states, a sentence naming a superseded ID, or a behaviour "
+                "quantity delegated to design without what must stay true, must be settled first. Fix the records in the patch, "
                 "or ask the user (new_records.py question, then resolve) and put the value in the decision; "
                 "write with --status OPEN meanwhile"
             )

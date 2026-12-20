@@ -71,7 +71,8 @@ class FreezeChecks(unittest.TestCase):
     def test_outputs_say_what_they_cannot_see(self):
         check = freeze_check(_state("예약은 한 번에 하나다."))
         self.assertTrue(check["limits"])
-        self.assertEqual(set(check["counts"]), {"state_flow", "material_defaults", "agent_details"})
+        # 2.1.1 added stale_references and delegations (tests/test_postmortem_211.py)
+        self.assertLessEqual({"state_flow", "material_defaults", "agent_details"}, set(check["counts"]))
 
 
 class MsysPointers(unittest.TestCase):

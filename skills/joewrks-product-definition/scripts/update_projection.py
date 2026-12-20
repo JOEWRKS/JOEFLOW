@@ -16,6 +16,8 @@ name it, so the author edits exactly those rows. Without --write nothing is writ
     stale_*_title_revision, e.g. "이 문서는 revision N의 내용을…") is rewritten too;
   * an optional <!-- JOEFLOW:APPROVALS:BEGIN --> / END block is regenerated from
     approval_history and joeflow-project.json (revision, time, the user's words, decisions);
+  * (2.1.1) an optional <!-- JOEFLOW:DELEGATIONS:BEGIN --> / END block lists each value the records hand to
+    design or implementation with what must stay true of it (freeze_checks.delegated_items);
   * `restating_lines` lists hand-written lines that restate a changed record's old sentences
     without naming its ID, found by comparing with the previously approved state
     (--previous-state, or found in git history next to STATE_JSON); without it the list is
@@ -129,6 +131,26 @@ def source_map_block(state: dict[str, object], korean: bool) -> str:
     return "\n".join(lines)
 
 
+def delegations_block(state: dict[str, object], korean: bool) -> str:
+    """2.1.1: every value the CURRENT records hand to design or implementation, with what must stay true of it, so
+    the design tool checks its choice against the bound (a delegated length set to 0 removed a behaviour)."""
+    from freeze_checks import delegated_items  # local: only this block needs it
+
+    items = delegated_items(state)
+    if not items:
+        return "- 위임 항목 없음" if korean else "- nothing delegated"
+    head = ("| 레코드 | 위임 문장 | 지킬 것 |\n|---|---|---|" if korean else
+            "| Record | Delegated sentence | Must stay true |\n|---|---|---|")
+    missing = ("(적지 않음 — 행동 수량이면 freeze_checks가 막음)" if korean else
+               "(not stated; freeze_checks blocks it for a behaviour quantity)")
+    rows = [head]
+    for item in items:
+        sentence = str(item["sentence"]).replace("|", "\\|")
+        keeps = str(item["keeps"]).replace("|", "\\|") if item["keeps"] else (missing if item["quantity"] else "-")
+        rows.append(f"| {item['record']}{item['pointer']} | {sentence} | {keeps} |")
+    return "\n".join(rows)
+
+
 def _replace_block(text: str, name: str, body: str) -> tuple[str, bool]:
     pattern = re.compile(BLOCK_RE.format(name=name), re.S)
     if not pattern.search(text):
@@ -174,6 +196,10 @@ def refresh(text: str, f: dict[str, object], state: dict[str, object], html: boo
         text, found = _replace_block(text, "SOURCE-MAP", source_map_block(state, korean))
         if found:
             notes.append("source map block regenerated")
+        text, found = _replace_block(text, "DELEGATIONS", delegations_block(state, korean))
+        notes.append("delegations block regenerated" if found else
+                     "no DELEGATIONS block: add <!-- JOEFLOW:DELEGATIONS:BEGIN --> / END to section 8 to list what "
+                     "the definition hands to design with its bounds")
     value = {"Revision": str(f["revision"]), "Definition digest": f["definition_digest"],
              "Approval Manifest digest": f["manifest_digest"], "Approval Manifest": f["manifest_digest"]}
 

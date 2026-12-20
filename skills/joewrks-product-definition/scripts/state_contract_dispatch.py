@@ -12,8 +12,9 @@ SUPPORTED_SCHEMA_VERSIONS = (LEGACY_VERSION, V2_VERSION)
 CLOSURE_PROVES = [
     "the state validates structurally and every closure metric is 0 (questions answered, coverage bound, "
     "approval matches the current definition and Approval Manifest digests)",
-    "the FREEZE consistency checks (freeze_checks) found no state/flow contradiction and no money/state "
-    "default that no user decision states",
+    "the FREEZE consistency checks (freeze_checks) found no state/flow contradiction, no money/state "
+    "default that no user decision states, no agent detail in a user statement, no current sentence naming a "
+    "superseded or retired ID, and no behaviour quantity delegated to design without a bound",
 ]
 CLOSURE_DOES_NOT_PROVE = [
     "that the records are true to what the user wants, or free of contradictions the text checks cannot read "

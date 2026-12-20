@@ -2,6 +2,28 @@
 
 프로그램 릴리스 기록입니다. State, schema, action contract, semantic-review 같은 런타임 identity는 프로그램 버전과 별도로 호환성을 관리합니다.
 
+## 2.1.1 — 미게시
+
+2.1.0으로 진행한 실제 시험 프로젝트 감사가 찾은 결함 2개 수정입니다. 그 프로젝트 기록은 비공개라 저장소에 넣지 않았고, 재현 시험 `tests/test_postmortem_211.py`는 합성 레코드로 같은 모양을 만듭니다(2.1.0 코드에서 9건 중 7건 실패, 나머지 2건은 오탐이 없음을 보는 대조). 버전 표기(VERSION·핀)는 게시 단계에서 올립니다.
+
+**바뀐 것**
+
+- (1) 문장 속 낡은 ID. 현재 결정문이 "배너는 DEC-012 그대로"라고 말하는데 DEC-012은 이미 대체돼 있었습니다. `supersede_records.py`는 구조 참조만 옮기고 문장은 아무도 읽지 않았습니다.
+  - `freeze_checks.py`에 `stale_references` 검사(`stale_id_in_text`)를 더했습니다. 현재 레코드(질문 제외)의 자유 문장이 SUPERSEDED·RETIRED ID를 부르면 레코드·필드·낡은 ID·대체 ID를 밝힙니다. 다른 FREEZE 발견처럼 `validate_closure`·승인·`READY_FOR_REVIEW`·downstream 진입점을 막습니다.
+  - 예외: 그 ID를 대체한 레코드, 그리고 과거임을 밝힌 언급(`replaces DEC-012`, `(superseded) DEC-012`, `was DEC-012`, `DEC-012 (대체됨)`, `대체된·이전 DEC-012`, `DEC-012을 대체/대신한다`). 규약은 워크플로 FREEZE 절에 적었습니다.
+  - 대체하는 순간에 다시 읽게 합니다: `supersede_records.py` 출력의 `text_to_reread`, `open_revision.py`도 패치가 대체·폐기하는 ID에 대해 같은 목록을 냅니다.
+- (2) 범위 없는 위임 값. 결정이 "같은 고정과 축소"를 말하고 고정 길이를 DESIGN에 맡겼는데, 디자인이 길이를 0으로 정해 고정이 사라졌습니다.
+  - `freeze_checks.py`에 `delegations` 검사(`delegated_value_without_invariant`)를 더했습니다. DESIGN·디자인·시각 규칙·구현에 맡기는 문장이 행동 수량(길이·시간·속도·횟수·간격·구간·지연·개수 등)을 넘기면서 지킬 것을 말하지 않으면 발견입니다. 같은 문장이나 다음 문장에 `지킬 것: <불변 조건>` / `keeps: <invariant>`(또는 `0보다`, `> 0`, `최소` 같은 범위)를 쓰면 됩니다. 스키마는 바꾸지 않았습니다(보호 코어 변경 없음).
+  - 배치·크기·모양·글꼴·색·이징 위임은 막지 않고 목록에만 올립니다(오탐을 줄이려는 선택).
+  - `update_projection.py`가 MASTER_PLANNING_SPEC 8절의 새 생성 블록 `<!-- JOEFLOW:DELEGATIONS -->`에 위임 문장과 지킬 것을 표로 씁니다. 템플릿에 블록을 넣었고, 블록이 없는 기존 문서에는 넣으라는 알림만 냅니다.
+- 그 밖에 `validate_closure`의 `proves` 문구가 새 검사를 말하고, 2.0.3 시험의 검사 이름 목록 단언을 "적어도 이 셋"으로 넓혔습니다.
+
+**확인되지 않은 것·한계**
+
+- 둘 다 문장 휴리스틱입니다. ID 없이 옛 뜻을 말하는 문장("이전 배너처럼"), 다른 말로 쓴 위임, 행동 수량이 아닌 위임에 숨은 불변 조건은 찾지 못합니다. 적힌 불변 조건이 맞는지는 판단하지 않습니다(`freeze_checks.limits`).
+- 설계 도구(JOEDESIGN) 쪽이 DELEGATIONS 표를 읽어 값을 대조하는 일은 이 판에 없습니다. figma-make-handoff 템플릿에는 넣지 않았습니다.
+- 행동 시험 없음.
+
 ## 2.1.0 — 2026-12-20
 
 게시: 사용자 승인("세 툴 2.1.0 게시 (추천)", 2026-12-20, 부모 세션이 직접 받음) 뒤 태그 v2.1.0, GitHub Release, 개인 설치 overlay 갱신([install_2_1_0.py](evals/v2.1.0-release-20261220/install_2_1_0.py), 기록 `evals/v2.1.0-release-20261220/install-receipt.md`(부모 세션이 설치 뒤 작성)). 릴리스 노트 [release-notes-v2.1.0.md](evals/v2.1.0-release-20261220/release-notes-v2.1.0.md). 작업 중 이름은 "2.0.3 후보"였습니다. 코드 주석과 시험 파일 이름(`_203`)의 2.0.3은 이 판을 가리킵니다.

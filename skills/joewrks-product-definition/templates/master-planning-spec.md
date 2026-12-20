@@ -13,7 +13,7 @@
 <!-- JOEFLOW:IDENTITY:END -->
 
 `scripts/update_projection.py STATE --spec THIS_FILE --review REVIEW_FILE --write`
-regenerates the two `JOEFLOW:` blocks and lists the rows that name changed
+regenerates the `JOEFLOW:` blocks and lists the rows that name changed
 records; the condensed text elsewhere stays hand-written.
 
 ## 1. Product, users, goals, scope
@@ -73,6 +73,14 @@ Do not reduce acceptance to an ID list.
 ## 8. Responsive, accessibility, and downstream choice boundaries
 
 Separate approved product requirements from later visual/technical choices.
+The table below is generated: every value the definition hands to design or
+implementation, and what must stay true of it. The design tool checks its choice
+against that bound (a delegated length of 0 removes the behaviour).
+
+<!-- JOEFLOW:DELEGATIONS:BEGIN -->
+| Record | Delegated sentence | Must stay true |
+|---|---|---|
+<!-- JOEFLOW:DELEGATIONS:END -->
 
 ## 9. Remaining unknowns, external verification, and approval state
 
