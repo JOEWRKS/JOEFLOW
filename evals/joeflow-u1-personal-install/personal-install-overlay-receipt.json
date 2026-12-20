@@ -1,8 +1,8 @@
 {
   "schema_version": "joeflow.personal-install-overlay-receipt/1.0",
-  "recorded_at": "2026-11-26T19:31:48+09:00",
+  "recorded_at": "2026-12-20T14:20:25+09:00",
   "program": "JOEFLOW",
-  "program_version_file": "2.0.2",
+  "program_version_file": "2.1.0",
   "runtime_skill_id": "joewrks-product-definition",
   "installation_path": "~\\.codex\\skills\\joewrks-product-definition",
   "composition": {
@@ -376,6 +376,44 @@
         "not_installed_at_tip": [],
         "installed_on": "2026-11-26",
         "pycache_drift_before": {}
+      },
+      {
+        "item": "2.1.0 (FREEZE consistency checks, agent_proposed_defaults, user-decision surface linking, Git Bash path repair, projection update/render receipt, refine, stated limits)",
+        "commit": "c47931f4d4a2f72ad9b6dd0fd17150f83cad579d",
+        "base_commit": "37b787c05e6b5463817dae6d89e328c84c193855",
+        "files": [
+          "VERSION",
+          "integration_v2/installed_workflow.py",
+          "schemas/state-v0.2.0.schema.json",
+          "scripts/approval_status.py",
+          "scripts/approval_v2.py",
+          "scripts/candidate_preflight_v2.py",
+          "scripts/check_approval.py",
+          "scripts/cli_output.py",
+          "scripts/freeze_checks.py",
+          "scripts/grill_v2.py",
+          "scripts/mark_code_ahead.py",
+          "scripts/new_records.py",
+          "scripts/open_revision.py",
+          "scripts/project_pin.py",
+          "scripts/projection_check.py",
+          "scripts/render_check.py",
+          "scripts/state_builders.py",
+          "scripts/state_contract_dispatch.py",
+          "scripts/state_validation_v2.py",
+          "scripts/update_projection.py",
+          "scripts/verify_runtime_v2.py"
+        ],
+        "composed": {
+          "SKILL.md": "patch: all hunks",
+          "references/workflow-v0.2.0.md": "patch: all hunks"
+        },
+        "not_installed_at_tip": [],
+        "installed_on": "2026-12-20",
+        "pycache_drift_before": {
+          "added": [],
+          "changed": []
+        }
       }
     ],
     "not_applied": [
@@ -387,13 +425,13 @@
     ],
     "matches_single_commit": false
   },
-  "tip_compared": "37b787c05e6b5463817dae6d89e328c84c193855",
+  "tip_compared": "c47931f4d4a2f72ad9b6dd0fd17150f83cad579d",
   "origin_counts": {
-    "branch_tip": 50,
+    "branch_tip": 55,
     "composed_v1.1.0_plus_u1_u2": 3,
     "preserved_local_overlay": 2,
     "untracked_extra": 73,
-    "v1.1.0_and_branch_tip": 147,
+    "v1.1.0_and_branch_tip": 145,
     "v1.1.0_only": 1
   },
   "tip_tracked_files_missing_from_install": [],
@@ -482,20 +520,25 @@
       "path": "~/.codex/skills-backups/joewrks-product-definition-before-2-0-2-37b787c-20261126",
       "file_count": 274,
       "manifest_sha256": "7b89e9eced50732334c16969ad6982fa5fba4301b45dc394dc3ee683d2b191d7"
+    },
+    {
+      "path": "~/.codex/skills-backups/joewrks-product-definition-before-2-1-0-c47931f-20261220",
+      "file_count": 276,
+      "manifest_sha256": "f912f72457566db5136ff5a006beb4eb080070eaadd34d7dcf5811ff79ae7123"
     }
   ],
   "manifest_sha256_definition": "sha256 of UTF-8 lines '<sha256>  <posix path>\n' sorted by path",
-  "installed_file_count": 276,
-  "installed_manifest_sha256": "f912f72457566db5136ff5a006beb4eb080070eaadd34d7dcf5811ff79ae7123",
+  "installed_file_count": 279,
+  "installed_manifest_sha256": "944fd5b4ff0de4c91e27eb4ce2f1b8c56800f9f214f284fc67d8adf96c7b1594",
   "installed_manifest": [
     {
       "path": "SKILL.md",
-      "sha256": "26eeafddcb8a8c244dbec815782439d63b183945e4e61e6b7c583d75a67fa6c6",
+      "sha256": "1d4517a264ff62d3ea90baa181ad309b0824f10227724bb93ec17202803d6c6f",
       "origin": "composed_v1.1.0_plus_u1_u2"
     },
     {
       "path": "VERSION",
-      "sha256": "b4b16faea52dc04ccfe32f7b342094855923ebf599a3cac1940470a2d6d7c261",
+      "sha256": "c89b87c262e9d5ffd20e73aac74a1772adcc9f5a21682cc33adcf5086e5fef5c",
       "origin": "branch_tip"
     },
     {
@@ -1025,8 +1068,8 @@
     },
     {
       "path": "integration_v2/installed_workflow.py",
-      "sha256": "2fb3994d3cabf0355093074d2eeb06472530a85568a232b13a7289a1587bf610",
-      "origin": "v1.1.0_and_branch_tip"
+      "sha256": "1cd1d43584b50cc6961d4c389f019536aaf831175cd37ff2b582af7cd324e05f",
+      "origin": "branch_tip"
     },
     {
       "path": "integration_v2/runtime.py",
@@ -1245,7 +1288,7 @@
     },
     {
       "path": "references/workflow-v0.2.0.md",
-      "sha256": "8e051361ac595ab97f8df3be75809640ddbebb621a582e6e61b96a9313481bff",
+      "sha256": "c6895c26bf0cba8bf276a0284c32cce1ac4f2f42688b892c80f7adb9e6dc5741",
       "origin": "composed_v1.1.0_plus_u1_u2"
     },
     {
@@ -1300,7 +1343,7 @@
     },
     {
       "path": "schemas/state-v0.2.0.schema.json",
-      "sha256": "43e7b15aac9cfd20d21935739eb7ce79904dcb4fdd13e34c93e6638b118caecd",
+      "sha256": "681731ac27ecb189c3d1da9b0990f9fa20c5ce3dea4fce676be99aa31dd0a336",
       "origin": "branch_tip"
     },
     {
@@ -1565,12 +1608,12 @@
     },
     {
       "path": "scripts/approval_status.py",
-      "sha256": "b1f55cda25bce8164da499b49aa90683b010fe85671ade3497e9242f02e50469",
+      "sha256": "db4ec554891946d2b17bc4a6f633fadd4a8ed79ad73170430fb7e629bf6f0da1",
       "origin": "branch_tip"
     },
     {
       "path": "scripts/approval_v2.py",
-      "sha256": "9edc63c11e66ff1f3fa1445ff44e54f1b19664cbfe63fb791daffa4271517fd8",
+      "sha256": "b137af5781f408117f66e0107c679957d9479321cadd28034278c26e58b48d31",
       "origin": "branch_tip"
     },
     {
@@ -1620,17 +1663,17 @@
     },
     {
       "path": "scripts/candidate_preflight_v2.py",
-      "sha256": "90e2ef7c2bed6f0da333e1861373a7e2eba0bfc27b924d1e87e8972ae262dfb9",
+      "sha256": "9e2fdf79b4fe7b09f8422d21b4fcb7a3c11da71d0fb166a9ac76f428fb32b18b",
       "origin": "branch_tip"
     },
     {
       "path": "scripts/check_approval.py",
-      "sha256": "f34069ae1e2f825c9b9aed7bf26bd691db5eb2fe17afa163f730c97b2c489d7f",
+      "sha256": "155c403c66a0d048c8804eb09d97d8558915776743509c5d700551b839b09bf5",
       "origin": "branch_tip"
     },
     {
       "path": "scripts/cli_output.py",
-      "sha256": "e24a8d9a86b991aad576ac0beb79188f556b1d264b5d6c3b9919d389a4a8ffc3",
+      "sha256": "dfdb9f3b11b7b05d3008f6e8d2a3922ad1662b037ac6f789f7720d8e35beacc3",
       "origin": "branch_tip"
     },
     {
@@ -1669,13 +1712,23 @@
       "origin": "branch_tip"
     },
     {
+      "path": "scripts/freeze_checks.py",
+      "sha256": "f235ba4891eda508257568ec3d7d4bdd0b84712c148d37a4c09c35ac4733bbb1",
+      "origin": "branch_tip"
+    },
+    {
       "path": "scripts/grill_v2.py",
-      "sha256": "5e2031c8c4db34e55493384ac0587430e4457493b67a27eefdc9ab72b472e0ea",
+      "sha256": "b7ffa5ddc4d0852db57ec9e813c8dbbba2e5bc8317281713338bc4e01c4612bd",
       "origin": "branch_tip"
     },
     {
       "path": "scripts/joeflow_version.py",
       "sha256": "69d6b033a6b201cf2712846f62c4fa95dc129b06ee23c3af2e4a912af3d48224",
+      "origin": "branch_tip"
+    },
+    {
+      "path": "scripts/mark_code_ahead.py",
+      "sha256": "6bc5714355fce1dfc320b696915b2ed484a1b0451bc35f737d39373b3202bbe5",
       "origin": "branch_tip"
     },
     {
@@ -1695,7 +1748,7 @@
     },
     {
       "path": "scripts/new_records.py",
-      "sha256": "3a2a84b6c76569b7c1fcf8978ac9afa275f4474c0bb2766fb8372347034a29bf",
+      "sha256": "8d89c01100a8beb609c42792ee7e1642e38fa10905adb2830501d2871212bb0a",
       "origin": "branch_tip"
     },
     {
@@ -1705,7 +1758,7 @@
     },
     {
       "path": "scripts/open_revision.py",
-      "sha256": "8e30a48837f60b63c4871e6fe200dd45ced24cc0d07d9e7d5674af74eb2adde1",
+      "sha256": "314975d86f69b3f9e2b10cbaeb71d61014fe4cc7e727940e290c8ec546f8321d",
       "origin": "branch_tip"
     },
     {
@@ -1715,7 +1768,7 @@
     },
     {
       "path": "scripts/project_pin.py",
-      "sha256": "c7228c0884d4c2c534b175d0d212dfc7f98dc6d883113c4e914b3800e6d2935f",
+      "sha256": "9db262649443db98066ada641afb63d9248c59246a6f4401997646e41a2846d5",
       "origin": "branch_tip"
     },
     {
@@ -1725,7 +1778,7 @@
     },
     {
       "path": "scripts/projection_check.py",
-      "sha256": "d1545003057f4936e3075c316d5c5b2b1a3ce1b225732ed2901a3ff879f55ad2",
+      "sha256": "a9be7c7a1c1bd0e81f6d8b6fa1086d08f734d5c10833030f607f81baf5a70f21",
       "origin": "branch_tip"
     },
     {
@@ -1744,19 +1797,24 @@
       "origin": "branch_tip"
     },
     {
+      "path": "scripts/render_check.py",
+      "sha256": "10adc68f4525ae190f9b8ad311830c47d08a91955e54499b472f2711c9a1d56c",
+      "origin": "branch_tip"
+    },
+    {
       "path": "scripts/revision_v2.py",
       "sha256": "c0d0f96239c4e986c2a8232d6122ff3e76f02290a3e5fd260145f5585fd0ebc6",
       "origin": "branch_tip"
     },
     {
       "path": "scripts/state_builders.py",
-      "sha256": "e67cddbb2b870908f12285ac84362dd83f4cf20d9b6ed968ef38272818d9f884",
+      "sha256": "8bb85b6c23b5d3beab3d7394ffabf1d5741c23c9e6a818e75a87df83a49b4686",
       "origin": "branch_tip"
     },
     {
       "path": "scripts/state_contract_dispatch.py",
-      "sha256": "ab04a7da05e75e272d8394f163598f3d0da7fa77cbeb787e7af9034e95a66def",
-      "origin": "v1.1.0_and_branch_tip"
+      "sha256": "fb0892ee2b02e1a132462c1562a77b0402bb025bca760aefffa995969ba073db",
+      "origin": "branch_tip"
     },
     {
       "path": "scripts/state_validation.py",
@@ -1765,7 +1823,7 @@
     },
     {
       "path": "scripts/state_validation_v2.py",
-      "sha256": "349dec2b3e7e1474fb0b804dbae88d38800860c8b0ff5b2d6cf6daaf7d5ee558",
+      "sha256": "a52ebf50493722be975f0c083191b51d9ca301040b73383da0a71df8381bd484",
       "origin": "branch_tip"
     },
     {
@@ -1775,7 +1833,7 @@
     },
     {
       "path": "scripts/update_projection.py",
-      "sha256": "911e8030a09741478056dc033659a036267b272a0eaded38158cd98553f88fc2",
+      "sha256": "7faa4692cc7d2f30e447d8249928a2cbce6e9d6a6e41db9c0c34b44909588129",
       "origin": "branch_tip"
     },
     {
@@ -1795,7 +1853,7 @@
     },
     {
       "path": "scripts/verify_runtime_v2.py",
-      "sha256": "3170f069620917bf448c89437641b9566281f3588f22cb542232f7ea77138302",
+      "sha256": "5c222172de0db42db218d6701493c7ceb12583190b31c36dab5195bc3dbf0a2b",
       "origin": "branch_tip"
     },
     {
@@ -1941,5 +1999,9 @@
     "added": [],
     "changed": []
   },
-  "pycache_drift_before_2_0_2": {}
+  "pycache_drift_before_2_0_2": {},
+  "pycache_drift_before_2_1_0": {
+    "added": [],
+    "changed": []
+  }
 }
