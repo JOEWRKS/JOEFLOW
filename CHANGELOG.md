@@ -2,9 +2,11 @@
 
 프로그램 릴리스 기록입니다. State, schema, action contract, semantic-review 같은 런타임 identity는 프로그램 버전과 별도로 호환성을 관리합니다.
 
-## 2.0.3 후보 (미게시) — 실제 프로젝트 사후 검토 결함 수정
+## 2.1.0 — 2026-12-20
 
-게시하지 않았습니다(VERSION은 2.0.2, 태그·릴리스·설치 없음). 입력은 한 실제 프로젝트의 사후 검토가 찾은 JOEFLOW 결함 7개입니다. 그 프로젝트 기록은 비공개라 저장소에 넣지 않았고, 재현 시험 `tests/test_atelier_postmortem_203.py`는 로컬 폴더 `tests/fixtures/local/`(gitignore)가 없으면 이유를 밝혀 건너뜁니다. 같은 장치의 합성 시험 `tests/test_postmortem_mechanisms_203.py`는 항상 돕니다. 기록은 [evals/atelier-postmortem-20261213/report.md](evals/atelier-postmortem-20261213/report.md)에 있습니다. 대조군이 있는 행동 시험(시나리오 3개 × 버전별 4회, 눈가림 채점 3명)에서 2.0.2는 1/12, 이 후보는 12/12였습니다.
+게시: 사용자 승인("세 툴 2.1.0 게시 (추천)", 2026-12-20, 부모 세션이 직접 받음) 뒤 태그 v2.1.0, GitHub Release, 개인 설치 overlay 갱신([install_2_1_0.py](evals/v2.1.0-release-20261220/install_2_1_0.py), 기록 `evals/v2.1.0-release-20261220/install-receipt.md`(부모 세션이 설치 뒤 작성)). 릴리스 노트 [release-notes-v2.1.0.md](evals/v2.1.0-release-20261220/release-notes-v2.1.0.md). 작업 중 이름은 "2.0.3 후보"였습니다. 코드 주석과 시험 파일 이름(`_203`)의 2.0.3은 이 판을 가리킵니다.
+
+실제 프로젝트 사후 검토 결함 수정입니다. 입력은 한 실제 프로젝트의 사후 검토가 찾은 JOEFLOW 결함 7개입니다. 그 프로젝트 기록은 비공개라 저장소에 넣지 않았고, 재현 시험 `tests/test_atelier_postmortem_203.py`는 로컬 폴더 `tests/fixtures/local/`(gitignore)가 없으면 이유를 밝혀 건너뜁니다. 같은 장치의 합성 시험 `tests/test_postmortem_mechanisms_203.py`는 항상 돕니다. 기록은 [evals/atelier-postmortem-20261213/report.md](evals/atelier-postmortem-20261213/report.md)에 있습니다. 대조군이 있는 행동 시험(시나리오 3개 × 버전별 4회, 눈가림 채점 3명)에서 2.0.2는 1/12, 이 판은 12/12였습니다.
 
 **바뀐 것**
 

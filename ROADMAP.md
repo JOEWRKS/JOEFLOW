@@ -11,7 +11,7 @@
 
 ## 2.0.2 ATELIER 실사용 마찰 (2026-11-26 범위 확정)
 
-근거(읽기 전용): ATELIER `TOOL-FRICTION.md` JOEFLOW 1~15, `Library/tool-friction-review.md`. 사용자 결정(2026-11-26): A·B·C·D·G를 2.0.2로, E·F는 2.0.3. 작업 브랜치 `v2.0.2`(워크트리 `JOEFLOW-2.0.2`), 미게시. 기록 [evals/v2.0.2-tests-20261126/report.md](evals/v2.0.2-tests-20261126/report.md).
+근거(읽기 전용): ATELIER `TOOL-FRICTION.md` JOEFLOW 1~15, `Library/tool-friction-review.md`. 사용자 결정(2026-11-26): A·B·C·D·G를 2.0.2로, E·F는 2.0.3. 작업 브랜치 `v2.0.2`(워크트리 `JOEFLOW-2.0.2`), 2026-11-26 게시(v2.0.2). 기록 [evals/v2.0.2-tests-20261126/report.md](evals/v2.0.2-tests-20261126/report.md).
 
 | ID | 항목 | 상태 | Check |
 |---|---|---|---|
@@ -20,8 +20,8 @@
 | C | 빌더–검증기 파생 통일 `decision_policy.py` | verification pending | rev18·22·23 차이가 정확히 파생 정책 필드(되돌리면 digest 같음). 위험 질문 수락 = `USER_DECISION`은 사용자 확인 필요 |
 | D | 표면 닫기: `requirement --from-decisions`, 오류 문구·CLOSE 절 | verification pending | rev15 REQ-007·008 재현, 메시지 비교 |
 | G | 실제 조건을 말하는 오류 문구, 축별 허용 타입 표, `--draft --full`, 첫 승인, 닫힌 파이프 | verification pending | 2.0.1/2.0.2 비교 11건 |
-| E | FREEZE 에이전트 기본값 묶음 | deferred(2.0.3) | — |
-| F | 상태–흐름 일관성 린트 | deferred(2.0.3) | — |
+| E | FREEZE 에이전트 기본값 묶음 | complete(2.1.0) | CHANGELOG 2.1.0 |
+| F | 상태–흐름 일관성 린트 | complete(2.1.0) | CHANGELOG 2.1.0 |
 
 ## U2. 기획툴로서 부족한 부분 (2026-10-31 계획)
 
