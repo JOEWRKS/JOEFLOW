@@ -1,8 +1,8 @@
 {
   "schema_version": "joeflow.personal-install-overlay-receipt/1.0",
-  "recorded_at": "2026-12-20T14:20:25+09:00",
+  "recorded_at": "2026-12-21T03:02:17+09:00",
   "program": "JOEFLOW",
-  "program_version_file": "2.1.0",
+  "program_version_file": "2.1.1",
   "runtime_skill_id": "joewrks-product-definition",
   "installation_path": "~\\.codex\\skills\\joewrks-product-definition",
   "composition": {
@@ -414,6 +414,30 @@
           "added": [],
           "changed": []
         }
+      },
+      {
+        "item": "2.1.1 (FREEZE stale_references and delegations checks, text_to_reread, DELEGATIONS projection block)",
+        "commit": "6b6dae93623117f4f18c639a73e0ea3a46899534",
+        "base_commit": "c47931f4d4a2f72ad9b6dd0fd17150f83cad579d",
+        "files": [
+          "VERSION",
+          "scripts/freeze_checks.py",
+          "scripts/open_revision.py",
+          "scripts/state_contract_dispatch.py",
+          "scripts/supersede_records.py",
+          "scripts/update_projection.py"
+        ],
+        "composed": {
+          "SKILL.md": "patch: all hunks",
+          "references/workflow-v0.2.0.md": "patch: all hunks",
+          "templates/master-planning-spec.md": "patch: all hunks"
+        },
+        "not_installed_at_tip": [],
+        "installed_on": "2026-12-21",
+        "pycache_drift_before": {
+          "added": [],
+          "changed": []
+        }
       }
     ],
     "not_applied": [
@@ -425,7 +449,7 @@
     ],
     "matches_single_commit": false
   },
-  "tip_compared": "c47931f4d4a2f72ad9b6dd0fd17150f83cad579d",
+  "tip_compared": "6b6dae93623117f4f18c639a73e0ea3a46899534",
   "origin_counts": {
     "branch_tip": 55,
     "composed_v1.1.0_plus_u1_u2": 3,
@@ -525,20 +549,25 @@
       "path": "~/.codex/skills-backups/joewrks-product-definition-before-2-1-0-c47931f-20261220",
       "file_count": 276,
       "manifest_sha256": "f912f72457566db5136ff5a006beb4eb080070eaadd34d7dcf5811ff79ae7123"
+    },
+    {
+      "path": "~/.codex/skills-backups/joewrks-product-definition-before-2-1-1-6b6dae9-20261221",
+      "file_count": 279,
+      "manifest_sha256": "944fd5b4ff0de4c91e27eb4ce2f1b8c56800f9f214f284fc67d8adf96c7b1594"
     }
   ],
   "manifest_sha256_definition": "sha256 of UTF-8 lines '<sha256>  <posix path>\n' sorted by path",
   "installed_file_count": 279,
-  "installed_manifest_sha256": "944fd5b4ff0de4c91e27eb4ce2f1b8c56800f9f214f284fc67d8adf96c7b1594",
+  "installed_manifest_sha256": "4e3726c5636e4e5123a6da8675b008a10026f79b129e023108c2c26533a702ad",
   "installed_manifest": [
     {
       "path": "SKILL.md",
-      "sha256": "1d4517a264ff62d3ea90baa181ad309b0824f10227724bb93ec17202803d6c6f",
+      "sha256": "309f2b0d9471f28b179cb8086affad10951af65b53a552cabd77e0af5f29e150",
       "origin": "composed_v1.1.0_plus_u1_u2"
     },
     {
       "path": "VERSION",
-      "sha256": "c89b87c262e9d5ffd20e73aac74a1772adcc9f5a21682cc33adcf5086e5fef5c",
+      "sha256": "7b3ff271f1373cfb97e9e53349794e1450f3794e4c0788c54a2060c7596da821",
       "origin": "branch_tip"
     },
     {
@@ -1288,7 +1317,7 @@
     },
     {
       "path": "references/workflow-v0.2.0.md",
-      "sha256": "c6895c26bf0cba8bf276a0284c32cce1ac4f2f42688b892c80f7adb9e6dc5741",
+      "sha256": "7ba2938178ca40517305f2842d1d9ea404439cf7a573ed05a6e5673890001b79",
       "origin": "composed_v1.1.0_plus_u1_u2"
     },
     {
@@ -1713,7 +1742,7 @@
     },
     {
       "path": "scripts/freeze_checks.py",
-      "sha256": "f235ba4891eda508257568ec3d7d4bdd0b84712c148d37a4c09c35ac4733bbb1",
+      "sha256": "2709cb48c6aef09b966647dbe53f446fbfb100aff5fa95ce93b114af5497c37d",
       "origin": "branch_tip"
     },
     {
@@ -1758,7 +1787,7 @@
     },
     {
       "path": "scripts/open_revision.py",
-      "sha256": "314975d86f69b3f9e2b10cbaeb71d61014fe4cc7e727940e290c8ec546f8321d",
+      "sha256": "dc9443d9cc4116052dcbc019c72b4c03f167d566698eef9c98b63ddae7998c7b",
       "origin": "branch_tip"
     },
     {
@@ -1813,7 +1842,7 @@
     },
     {
       "path": "scripts/state_contract_dispatch.py",
-      "sha256": "fb0892ee2b02e1a132462c1562a77b0402bb025bca760aefffa995969ba073db",
+      "sha256": "26aaff6ee155432e1b0fa7cd27acc4da0248cd8fae51b42590cc274e7feb50a0",
       "origin": "branch_tip"
     },
     {
@@ -1828,12 +1857,12 @@
     },
     {
       "path": "scripts/supersede_records.py",
-      "sha256": "e1df3a951e5524a08d89d0c94d678f12e3a11fab7a4464760ef01139664b046b",
+      "sha256": "2597f079961df9e04f0cb0b9ca5b24a608552d126e0e1f2c9dbda0f339a8ecdc",
       "origin": "branch_tip"
     },
     {
       "path": "scripts/update_projection.py",
-      "sha256": "7faa4692cc7d2f30e447d8249928a2cbce6e9d6a6e41db9c0c34b44909588129",
+      "sha256": "e4b84a418e339dd253b1b5156c1691dc8577589da398069546a1ec9a3f01402f",
       "origin": "branch_tip"
     },
     {
@@ -1888,7 +1917,7 @@
     },
     {
       "path": "templates/master-planning-spec.md",
-      "sha256": "021aafd43e90ee28f353c157ff3c11e6e9e97add6a4b8308b2b0906236ddc2e3",
+      "sha256": "b49d6d5716c07fd939d7ccdae73cda33d6cdce77ac33c98a65f35b77901cfddf",
       "origin": "composed_v1.1.0_plus_u1_u2"
     },
     {
@@ -2001,6 +2030,10 @@
   },
   "pycache_drift_before_2_0_2": {},
   "pycache_drift_before_2_1_0": {
+    "added": [],
+    "changed": []
+  },
+  "pycache_drift_before_2_1_1": {
     "added": [],
     "changed": []
   }
