@@ -1,0 +1,54 @@
+name: Tests
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unittest:
+    name: unittest ${{ matrix.shard }} of 4
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tests read earlier versions and the M6 commit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      # docs/regression-environment.md, "Required M6 historical replay": a separate detached clone of the exact commit
+      - name: Rebuild the M6 historical snapshot
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $snapshot = Join-Path $env:RUNNER_TEMP 'joeflow-m6-phase-b'
+          git -c core.longpaths=true clone --quiet --no-checkout --no-hardlinks -- $PWD.Path $snapshot
+          if ($LASTEXITCODE -ne 0) { throw 'Snapshot clone failed' }
+          git -C $snapshot -c core.autocrlf=false -c core.longpaths=true checkout --quiet --detach d38b0ca04768888c47e658c79f41e1cec0a7a1ce
+          if ($LASTEXITCODE -ne 0) { throw 'Historical checkout failed' }
+          "JOEWRKS_M6_PHASE_B_WORKTREE=$snapshot" >> $env:GITHUB_ENV
+      # One process per shard: a runner integrity test edits a source file and restores it, so the files of one
+      # checkout never run at the same time.
+      - name: Run the shard
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem tests -Filter test*.py | Sort-Object Name)
+          $mine = for ($i = [int]'${{ matrix.shard }}' - 1; $i -lt $files.Count; $i += 4) { $files[$i].BaseName }
+          "$($mine.Count) of $($files.Count) test files"
+          $env:PYTHONPATH = "tests" # same module names as `unittest discover -s tests`
+          python -B -m unittest -v @mine
+          exit $LASTEXITCODE

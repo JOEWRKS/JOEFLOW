@@ -2,6 +2,15 @@
 
 프로그램 릴리스 기록입니다. State, schema, action contract, semantic-review 같은 런타임 identity는 프로그램 버전과 별도로 호환성을 관리합니다.
 
+## 2.1.2 후보 (게시 전)
+
+스킬 동작은 바뀌지 않습니다.
+
+- GitHub Actions [tests.yml](.github/workflows/tests.yml): main 푸시와 PR마다 전체 시험을 네 묶음으로 나눠 돌리고, M6 과거 재현에 필요한 사본도 만듭니다. GitHub에서의 첫 실행은 푸시 뒤에 확인합니다.
+- ROADMAP의 낡은 상태 정리: 2.0.2에서 끝난 A·B·C·D·G, 머리의 현재 상태.
+- 이슈의 JF-FB-003·004 점검 기록: [보고](evals/jf-fb-closure-20261221/report.md). 조건 보존 규칙의 예방 효과는 확인되지 않았습니다.
+- JOEDESIGN 2.1.4 후보의 `report-check`가 이 저장소가 만드는 위임 표를 읽습니다. 2.1.1의 "읽지 않는다"는 한계는 그 판부터 풀립니다.
+
 ## 2.1.1 — 2026-12-21
 
 게시: 대조군 행동 시험 뒤 사용자 승인("고치고 게시", 2026-12-21, 부모 세션이 직접 받음) 뒤 태그 v2.1.1, GitHub Release, 개인 설치 overlay 갱신([install_2_1_1.py](evals/v2.1.1-release-20261221/install_2_1_1.py), 기록 `evals/v2.1.1-release-20261221/install-receipt.md`(부모 세션이 설치 뒤 작성)). 릴리스 노트 [release-notes-v2.1.1.md](evals/v2.1.1-release-20261221/release-notes-v2.1.1.md).

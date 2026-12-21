@@ -1,13 +1,23 @@
 # JOEFLOW 로드맵
 
-현재: 별도 워크트리 `JOEFLOW-reinforce`(브랜치 `claude/joeflow-reinforce`)에서 작업한다. U1-1~U1-6 complete·설치본 반영. 2026-10-28 사용자 결정: experience pass는 설치본에 넣지 않음, 1.2.0 출시+main 합치기+푸시, U1-9 대체 연쇄 도우미 진행, 추가 A/B 8회, 오목은 rev 31 승인 뒤 새 명령으로 전환(지시 전달함), pwsh 설치 안 함.
+현재(2026-12-21): 게시판은 2.1.1이고, 진행 중인 필수 항목은 없다. 판별 내용은 [CHANGELOG](CHANGELOG.md)에 있다.
+
+남은 것:
+
+- 묶음 C의 기록 방식(위험 질문은 추천을 골라도 `USER_DECISION`) — 세션이 정했고 사용자 확인을 받지 않았다.
+- U2-9 가벼운 FREEZE의 다음 단계 — 계약을 바꿔야 해서 사용자 결정 대기. 실제 사용에서 부담이 확인될 때 다시 본다.
+- GitHub 이슈 1번(JF-FB-003·004) — 근거는 [evals/jf-fb-closure-20261221/report.md](evals/jf-fb-closure-20261221/report.md). 이슈 갱신은 사용자 승인 뒤.
+
+상태어: not started · in progress · verification pending · complete · deferred
+
+## 이전 게시 기록 (2026-10-28 ~ 11-01)
+
+2026-10-28: 별도 워크트리 `JOEFLOW-reinforce`(브랜치 `claude/joeflow-reinforce`)에서 작업한다. U1-1~U1-6 complete·설치본 반영. 2026-10-28 사용자 결정: experience pass는 설치본에 넣지 않음, 1.2.0 출시+main 합치기+푸시, U1-9 대체 연쇄 도우미 진행, 추가 A/B 8회, 오목은 rev 31 승인 뒤 새 명령으로 전환(지시 전달함), pwsh 설치 안 함.
 2026-10-30: 1.2.0 main 합치기·푸시, 태그 `v1.2.0`(`62eb541`)·GitHub Release 게시 complete. 2026-10-31: U1-7 개인 설치본 반영, 1.3.0 main·태그 `v1.3.0`(`016a606`)·GitHub Release 게시 complete. U1-9·U1-10까지 개인 설치본 반영.
 2026-10-31: U2 전체 개인 설치본 반영(`install_u2.py`), 1.4.0 main(`ed30684`) 푸시, 태그 `v1.4.0`(`ed30684`)·GitHub Release 게시 complete.
 2026-10-31: U2-10·U2-11 개인 설치본 반영(`install_u2_10_11.py`), 1.5.0 main(`b6462ea`) 푸시, 태그 `v1.5.0`(`b6462ea`)·GitHub Release 게시 complete.
 2026-11-01: U2-8 개인 설치본 반영(`install_u2_8.py`), 1.6.0 main(`946c2b3`) 푸시, 태그 `v1.6.0`(`946c2b3`)·GitHub Release 게시 complete.
-다음 작업: 없음(U2 계획 완료). U1-8은 U2-10으로 옮김.
-
-상태어: not started · in progress · verification pending · complete · deferred
+U2 계획 완료. U1-8은 U2-10으로 옮김.
 
 ## 2.0.2 ATELIER 실사용 마찰 (2026-11-26 범위 확정)
 
@@ -15,13 +25,15 @@
 
 | ID | 항목 | 상태 | Check |
 |---|---|---|---|
-| A | 기존 질문 닫기: `resolve`(`--also`, `--accept-recommended --pack`), `next_product_question --grouped`, CLOSE 절 | verification pending | ATELIER rev15 재현 digest 같음, 걷기 시험, `test_builders_202` |
-| B | 토폴로지 생애주기: OPEN 템플릿, `grill_profile` 패치 키, `question --pack/--axis`, `topology-on/-off` | verification pending | 걷기 시험(MONEY ON → READY_FOR_REVIEW → Manifest), `test_builders_202`. rev14 재현은 안 함 |
-| C | 빌더–검증기 파생 통일 `decision_policy.py` | verification pending | rev18·22·23 차이가 정확히 파생 정책 필드(되돌리면 digest 같음). 위험 질문 수락 = `USER_DECISION`은 사용자 확인 필요 |
-| D | 표면 닫기: `requirement --from-decisions`, 오류 문구·CLOSE 절 | verification pending | rev15 REQ-007·008 재현, 메시지 비교 |
-| G | 실제 조건을 말하는 오류 문구, 축별 허용 타입 표, `--draft --full`, 첫 승인, 닫힌 파이프 | verification pending | 2.0.1/2.0.2 비교 11건 |
+| A | 기존 질문 닫기: `resolve`(`--also`, `--accept-recommended --pack`), `next_product_question --grouped`, CLOSE 절 | complete(2.0.2) | ATELIER rev15 재현 digest 같음, 걷기 시험, `test_builders_202` |
+| B | 토폴로지 생애주기: OPEN 템플릿, `grill_profile` 패치 키, `question --pack/--axis`, `topology-on/-off` | complete(2.0.2) | 걷기 시험(MONEY ON → READY_FOR_REVIEW → Manifest), `test_builders_202`. rev14 재현은 안 함 |
+| C | 빌더–검증기 파생 통일 `decision_policy.py` | complete(2.0.2) · 결정 확인 대기 | rev18·22·23 차이가 정확히 파생 정책 필드(되돌리면 digest 같음). 위험 질문 수락 = `USER_DECISION`은 사용자 확인 필요 |
+| D | 표면 닫기: `requirement --from-decisions`, 오류 문구·CLOSE 절 | complete(2.0.2) | rev15 REQ-007·008 재현, 메시지 비교 |
+| G | 실제 조건을 말하는 오류 문구, 축별 허용 타입 표, `--draft --full`, 첫 승인, 닫힌 파이프 | complete(2.0.2) | 2.0.1/2.0.2 비교 11건 |
 | E | FREEZE 에이전트 기본값 묶음 | complete(2.1.0) | CHANGELOG 2.1.0 |
 | F | 상태–흐름 일관성 린트 | complete(2.1.0) | CHANGELOG 2.1.0 |
+
+2026-12-21: A·B·C·D·G는 v2.0.2(2026-11-26) 게시와 함께 끝났는데 상태가 옛 값으로 남아 있어 고쳤다. 각 행의 Check는 게시 때의 [보고](evals/v2.0.2-tests-20261126/report.md)에 있고 `test_builders_202`는 지금 판에서도 통과한다. 에이전트가 새 빌더를 실제로 골라 쓰는지의 행동 시험은 하지 않았다.
 
 ## U2. 기획툴로서 부족한 부분 (2026-10-31 계획)
 
