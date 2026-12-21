@@ -45,6 +45,9 @@ jobs:
       # checkout never run at the same time.
       - name: Run the shard
         shell: pwsh
+        env: # the default TEMP is an 8.3 short path (RUNNER~1)
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: |
           $files = @(Get-ChildItem tests -Filter test*.py | Sort-Object Name)
           $mine = for ($i = [int]'${{ matrix.shard }}' - 1; $i -lt $files.Count; $i += 4) { $files[$i].BaseName }
