@@ -4,7 +4,7 @@
 
 ## 2.1.2 후보 (게시 전)
 
-- **추천안 승인 기록.** 위험하거나 확신이 높지 않은 질문을 손으로 쓴 patch에서 `USER_ACCEPTED_RECOMMENDATION`으로 적으면 `open_revision.py`가 거부하고 맞는 명령을 알려 줍니다(`acceptance_needs_user_decision`). 전에는 `new_records.py`만 막고 손으로 쓴 기록은 통과했습니다. 이미 그렇게 적힌 기록은 그대로 유효하고, 다른 내용을 고칠 때도 막지 않습니다. 시험 `tests/test_acceptance_mode_212.py`.
+- **추천안 승인 기록.** 위험하거나 확신이 높지 않은 질문을 손으로 쓴 patch에서 `USER_ACCEPTED_RECOMMENDATION`으로 적으면 `open_revision.py`가 거부하고 맞는 명령을 알려 줍니다(`acceptance_needs_user_decision`). 전에는 `new_records.py`만 막고 손으로 쓴 기록은 통과했습니다. 이미 그렇게 적힌 기록은 그대로 유효하고, 다른 내용을 고칠 때도 막지 않습니다. 시험 `tests/test_acceptance_mode_212.py` 5건, 전체 1,323건 실패 0(건너뜀 30).
   - 한계: `open_revision.py`를 거치지 않고 `state.json`을 직접 고치면 잡지 못합니다.
 
 - GitHub Actions [tests.yml](.github/workflows/tests.yml): main 푸시와 PR마다 전체 시험을 네 묶음으로 나눠 돌리고, M6 과거 재현에 필요한 사본도 만듭니다. GitHub에서의 첫 실행은 푸시 뒤에 확인합니다.
