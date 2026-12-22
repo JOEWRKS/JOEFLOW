@@ -107,5 +107,7 @@ schema and the binding contracts are unchanged.
   `RESOLVED` unknown's authority follows its resolution mode. The builders record
   `USER_ACCEPTED_RECOMMENDATION` only when the `OPEN` question derives
   `USER_CONFIRMATION`; the validator does not re-derive resolved records, so states written
-  by earlier versions stay valid.
+  by earlier versions stay valid. `open_revision.py` refuses a decision that a revision
+  newly records as `USER_ACCEPTED_RECOMMENDATION` when its question derives
+  `USER_DECISION_REQUIRED` (`acceptance_needs_user_decision`, 2.1.2).
 - Coverage cell addresses in patches may name the target: `grill_coverage[PACK/TARGET]`.

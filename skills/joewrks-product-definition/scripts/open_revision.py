@@ -12,6 +12,7 @@ from pathlib import Path
 from approval_status import approval_status
 from candidate_preflight_v2 import readiness_summary
 from cli_output import use_utf8_stdio
+from decision_policy import new_acceptance_errors
 from explain_state_errors import explain
 from freeze_checks import INACTIVE, _all_records, freeze_check, live_text_naming
 from project_pin import schema_message, version_report
@@ -75,6 +76,10 @@ def main(argv: list[str] | None = None) -> int:
         if mentions:
             report["text_to_reread"] = mentions
     validation = explain(candidate)
+    if validation["valid"]:
+        # 2.1.2: only what this revision adds; validate_state.py keeps accepting older records
+        added = new_acceptance_errors(state, candidate)
+        validation = {**validation, "valid": not added, "errors": [*validation["errors"], *added]}
     report["validation_errors"] = validation["errors"]
     notice = version_report(path, state)["notice"]
     if notice:

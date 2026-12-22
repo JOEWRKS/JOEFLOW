@@ -133,6 +133,41 @@ def user_resolution(unknown: dict[str, Any], option_id: str, index: dict[str, di
     return mode, MODE_AUTHORITIES[mode]
 
 
+def new_acceptance_errors(before: dict[str, Any], candidate: dict[str, Any]) -> list[dict[str, str]]:
+    """USER_ACCEPTED_RECOMMENDATION records this revision adds although their question needs the user's decision (2.1.2).
+
+    The builders refuse the mode; a patch written by hand reached state.json with it. Records that already carried
+    the mode in `before` are left alone, so states written by earlier versions stay valid and editable.
+    """
+    def accepted(state: dict[str, Any], group: str) -> dict[str, dict[str, Any]]:
+        records = (state.get("objects") or {}).get(group)
+        return {r["id"]: r for r in records if isinstance(r, dict) and isinstance(r.get("id"), str)
+                and r.get("resolution_mode") == "USER_ACCEPTED_RECOMMENDATION"} if isinstance(records, list) else {}
+
+    old = accepted(before, "decisions").keys() | accepted(before, "unknowns").keys()
+    unknowns, index = accepted(candidate, "unknowns"), evidence_index(candidate)
+    errors = []
+    for position, decision in enumerate((candidate.get("objects") or {}).get("decisions") or []):
+        if not isinstance(decision, dict) or decision.get("status") != "CURRENT" \
+                or decision.get("resolution_mode") != "USER_ACCEPTED_RECOMMENDATION":
+            continue
+        sources = [unknowns[ref] for ref in decision.get("source_unknown_refs") or [] if ref in unknowns]
+        if decision["id"] in old and all(record["id"] in old for record in sources):
+            continue
+        reasons = [f"{record['id']}: {derivation_reason(open_form(record), evidence_index=index)}" for record in sources
+                   if open_authority(record, index) == "USER_DECISION_REQUIRED"]
+        if not reasons and isinstance(decision.get("materiality"), dict) and is_high_risk(decision["materiality"]):
+            reasons = ["the decision's own materiality is high risk"]
+        if reasons:
+            errors.append({
+                "code": "acceptance_needs_user_decision", "path": f"objects.decisions[{position}].resolution_mode",
+                "message": f"{decision['id']} is recorded as USER_ACCEPTED_RECOMMENDATION, but its question needs the user's own "
+                           f"decision ({'; '.join(reasons)}). Record the answer with new_records.py resolve UNK --option OPT "
+                           "--words \"<the user's words>\", which writes USER_DECISION and keeps that the recommendation was chosen",
+            })
+    return errors
+
+
 def explain_authority(unknown: dict[str, Any], index: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """The derived authority of an unknown in its OPEN form and the reason, for builder reports."""
     record = open_form(unknown)
