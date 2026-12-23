@@ -1,10 +1,9 @@
 # JOEFLOW 로드맵
 
-현재(2026-12-21): 게시판은 2.1.1이고, 진행 중인 필수 항목은 없다. 판별 내용은 [CHANGELOG](CHANGELOG.md)에 있다.
+현재(2026-12-23): 게시판은 2.1.2이고, 진행 중인 필수 항목은 없다. 판별 내용은 [CHANGELOG](CHANGELOG.md)에 있다.
 
 남은 것:
 
-- 묶음 C의 기록 방식(위험 질문은 추천을 골라도 `USER_DECISION`) — 세션이 정했고 사용자 확인을 받지 않았다.
 - U2-9 가벼운 FREEZE의 다음 단계 — 계약을 바꿔야 해서 사용자 결정 대기. 실제 사용에서 부담이 확인될 때 다시 본다.
 - GitHub 이슈 1번(JF-FB-003·004) — 근거는 [evals/jf-fb-closure-20261221/report.md](evals/jf-fb-closure-20261221/report.md). 이슈 갱신은 사용자 승인 뒤.
 

@@ -2,17 +2,20 @@
 
 프로그램 릴리스 기록입니다. State, schema, action contract, semantic-review 같은 런타임 identity는 프로그램 버전과 별도로 호환성을 관리합니다.
 
-## 2.1.2 후보 (게시 전)
+## 2.1.2 — 2026-12-23
+
+게시: 사용자 승인("게시·설치", 2026-12-23) 뒤 태그 v2.1.2, GitHub Release, 개인 설치 overlay 갱신([install_2_1_2.py](evals/v2.1.2-release-20261223/install_2_1_2.py), 기록 `evals/v2.1.2-release-20261223/install-receipt.md`는 설치 뒤 작성). 릴리스 노트 [release-notes-v2.1.2.md](evals/v2.1.2-release-20261223/release-notes-v2.1.2.md). 게시 전에 다른 모델(Codex, gpt-6.3-astra)의 반박 검토를 1회 받아 지적 6개를 재현하고 5개를 고쳤습니다. 고친 뒤의 코드는 다시 검토받지 않았습니다.
 
 - **추천안 승인 기록.** 위험하거나 확신이 높지 않은 질문을 손으로 쓴 patch에서 `USER_ACCEPTED_RECOMMENDATION`으로 적으면 `open_revision.py`가 거부하고 맞는 명령을 알려 줍니다(`acceptance_needs_user_decision`). 전에는 `new_records.py`만 막고 손으로 쓴 기록은 통과했습니다. 이미 그렇게 적힌 기록은 그대로 유효하고, 다른 내용을 고칠 때도 막지 않습니다. 시험 `tests/test_acceptance_mode_212.py` 5건.
   - `state.json`을 직접 고친 경우는 승인할 때 잡습니다. `check_approval.py`와 `record_approval.py`가 같은 기준으로 거부합니다. 시험 `tests/test_acceptance_approval_212.py` 9건. 전체 1,332건 실패 0(건너뜀 30).
   - 이전 버전으로 승인받은 프로젝트는 새 명령 `acceptance_baseline.py`로 옛 기록을 한 번 보고 목록에 남깁니다(`joeflow-project.json`). 이미 승인된 리비전에 똑같은 내용으로 들어 있는 결정만 넣을 수 있고, 목록은 늘릴 수 없습니다.
   - 한계: 목록 파일까지 직접 고치거나, 위험한 질문의 위험 표시를 처음부터 빼고 적으면 잡지 못합니다. 실수를 막는 검사이지 보안 장치가 아닙니다.
 
-- GitHub Actions [tests.yml](.github/workflows/tests.yml): main 푸시와 PR마다 전체 시험을 네 묶음으로 나눠 돌리고, M6 과거 재현에 필요한 사본도 만듭니다. GitHub에서의 첫 실행은 푸시 뒤에 확인합니다.
+- GitHub Actions [tests.yml](.github/workflows/tests.yml): main 푸시와 PR마다 전체 시험을 네 묶음으로 나눠 돌리고, M6 과거 재현에 필요한 사본도 만듭니다. GitHub 실행도 통과했습니다.
 - ROADMAP의 낡은 상태 정리: 2.0.2에서 끝난 A·B·C·D·G, 머리의 현재 상태.
 - 이슈의 JF-FB-003·004 점검 기록: [보고](evals/jf-fb-closure-20261221/report.md). 조건 보존 규칙의 예방 효과는 확인되지 않았습니다.
-- JOEDESIGN 2.1.4 후보의 `report-check`가 이 저장소가 만드는 위임 표를 읽습니다. 2.1.1의 "읽지 않는다"는 한계는 그 판부터 풀립니다.
+- JOEDESIGN 2.2.0의 `report-check`는 이 저장소가 만드는 위임 표를 읽습니다. 2.1.1의 "읽지 않는다"는 한계는 그 판부터 풀립니다.
+- 위험한 질문은 추천을 골라도 `USER_DECISION`으로 적는 규칙(2.0.2)을 사용자가 확인했고, ROADMAP의 확인 대기 항목을 닫았습니다.
 
 ## 2.1.1 — 2026-12-21
 
