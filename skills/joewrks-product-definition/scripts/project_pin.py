@@ -109,6 +109,14 @@ def append_approval(state_path: str | os.PathLike[str], entry: dict[str, object]
     return write_project(state_path, project)
 
 
+def known_acceptances(state_path: str | os.PathLike[str]) -> frozenset[str] | None:
+    """Decision IDs the project listed once with acceptance_baseline.py, or None when it has no list."""
+    project = read_project(state_path)
+    listed = project.get("acceptance_baseline") if isinstance(project, dict) else None
+    ids = listed.get("decisions") if isinstance(listed, dict) else None
+    return frozenset(item for item in ids if isinstance(item, str)) if isinstance(ids, list) else None
+
+
 def append_code_ahead(state_path: str | os.PathLike[str], entry: dict[str, object]) -> Path:
     """2.0.3: record that code was written on a revision the user has not approved yet."""
     project = read_project(state_path)

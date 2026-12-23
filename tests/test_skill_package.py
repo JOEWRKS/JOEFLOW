@@ -80,7 +80,7 @@ class SkillPackageTest(unittest.TestCase):
             "references/grill-packs/async.json", "references/grill-packs/permission.json",
             "references/grill-packs/destructive-action.json",
             "scripts/discovery_v2.py", "scripts/build_discovery_baseline.py", "scripts/cli_output.py",
-            "scripts/record_approval.py", "scripts/approval_status.py", "scripts/check_approval.py",
+            "scripts/record_approval.py", "scripts/approval_status.py", "scripts/check_approval.py", "scripts/acceptance_baseline.py",
             "scripts/project_pin.py", "scripts/joeflow_version.py", "VERSION",
             "scripts/binding_diagnostics.py", "scripts/explain_state_errors.py",
             "scripts/revision_v2.py", "scripts/open_revision.py", "scripts/refresh_bindings.py",

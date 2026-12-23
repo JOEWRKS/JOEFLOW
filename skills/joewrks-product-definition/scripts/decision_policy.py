@@ -133,11 +133,13 @@ def user_resolution(unknown: dict[str, Any], option_id: str, index: dict[str, di
     return mode, MODE_AUTHORITIES[mode]
 
 
-def new_acceptance_errors(before: dict[str, Any], candidate: dict[str, Any]) -> list[dict[str, str]]:
+def new_acceptance_errors(before: dict[str, Any], candidate: dict[str, Any],
+                          known: frozenset[str] = frozenset()) -> list[dict[str, str]]:
     """USER_ACCEPTED_RECOMMENDATION records this revision adds although their question needs the user's decision (2.1.2).
 
     The builders refuse the mode; a patch written by hand reached state.json with it. Records that already carried
-    the mode in `before` are left alone, so states written by earlier versions stay valid and editable.
+    the mode in `before` are left alone, so states written by earlier versions stay valid and editable. At approval
+    there is no `before`: the decision IDs the project listed once (acceptance_baseline.py) come in as `known`.
     """
     def accepted(state: dict[str, Any], group: str) -> dict[str, dict[str, Any]]:
         records = (state.get("objects") or {}).get(group)
@@ -152,7 +154,7 @@ def new_acceptance_errors(before: dict[str, Any], candidate: dict[str, Any]) -> 
                 or decision.get("resolution_mode") != "USER_ACCEPTED_RECOMMENDATION":
             continue
         sources = [unknowns[ref] for ref in decision.get("source_unknown_refs") or [] if ref in unknowns]
-        if decision["id"] in old and all(record["id"] in old for record in sources):
+        if decision["id"] in known or decision["id"] in old and all(record["id"] in old for record in sources):
             continue
         reasons = [f"{record['id']}: {derivation_reason(open_form(record), evidence_index=index)}" for record in sources
                    if open_authority(record, index) == "USER_DECISION_REQUIRED"]
@@ -160,7 +162,7 @@ def new_acceptance_errors(before: dict[str, Any], candidate: dict[str, Any]) -> 
             reasons = ["the decision's own materiality is high risk"]
         if reasons:
             errors.append({
-                "code": "acceptance_needs_user_decision", "path": f"objects.decisions[{position}].resolution_mode",
+                "code": "acceptance_needs_user_decision", "decision": decision["id"], "path": f"objects.decisions[{position}].resolution_mode",
                 "message": f"{decision['id']} is recorded as USER_ACCEPTED_RECOMMENDATION, but its question needs the user's own "
                            f"decision ({'; '.join(reasons)}). Record the answer with new_records.py resolve UNK --option OPT "
                            "--words \"<the user's words>\", which writes USER_DECISION and keeps that the recommendation was chosen",

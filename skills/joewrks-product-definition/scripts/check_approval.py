@@ -16,7 +16,7 @@ from pathlib import Path
 from approval_v2 import compute_approval_manifest
 from cli_output import use_utf8_stdio
 from project_pin import schema_message, version_report
-from record_approval import OBSERVED, _approval_time, add_provenance_arguments, prepare_approval, provenance_errors
+from record_approval import OBSERVED, _approval_time, acceptance_errors, add_provenance_arguments, prepare_approval, provenance_errors
 
 
 def present_to_user(state: dict[str, object]) -> dict[str, object]:
@@ -62,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
     candidate = None
     if not errors:
         candidate, commitment, errors = prepare_approval(state, args.revision, args.manifest_digest, approved_at)
+        errors = errors or acceptance_errors(state, path)
+        if errors:
+            candidate = None
     payload = {"ready": not errors, "written": False, "errors": errors,
                "version_notice": version_report(path, state if isinstance(state, dict) else None)["notice"]}
     if candidate is not None:

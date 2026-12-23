@@ -25,7 +25,8 @@ from approval_v2 import (
     build_approval_manifest_for_review,
 )
 from cli_output import use_utf8_stdio
-from project_pin import append_approval, read_project, running_version, schema_message, version_report
+from decision_policy import new_acceptance_errors
+from project_pin import append_approval, known_acceptances, read_project, running_version, schema_message, version_report
 from state_contract_dispatch import evaluate_closure_for_version
 from state_validation_v2 import validate_state_v2
 
@@ -138,6 +139,22 @@ def prepare_approval(
     return candidate, commitment, []
 
 
+def acceptance_errors(state: dict[str, object], state_path: Path) -> list[dict[str, str]]:
+    """2.1.2: a high-risk answer recorded as an accepted recommendation, however it got into state.json."""
+    known = known_acceptances(state_path)
+    found = new_acceptance_errors({}, state, known or frozenset())
+    if not found:
+        return []
+    listing = ("; if these are records of an earlier JOEFLOW version, list them once with acceptance_baseline.py STATE_JSON "
+               "(it shows them; --write keeps the list)" if known is None and state.get("approval_history") else "")
+    for error in found:
+        error["message"] += (
+            ". It is already answered here: in an open_revision.py patch set resolution_mode USER_DECISION and "
+            "decision_authority USER_DECISION_REQUIRED on both the unknown and the decision, and the decision's "
+            "accepted_recommendation null" + listing)
+    return found
+
+
 def _approval_time(value: str) -> tuple[str | None, str | None]:
     if value == OBSERVED:
         return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "observed_at_recording"
@@ -165,6 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     if provenance:
         return _reject(provenance)
     candidate, commitment, errors = prepare_approval(state, args.revision, args.manifest_digest, approved_at)
+    errors = errors or acceptance_errors(state, path)
     if errors:
         return _reject(errors)
     revision = candidate["project"]["definition_revision"]
