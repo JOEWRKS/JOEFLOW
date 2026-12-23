@@ -23,6 +23,7 @@ from approval_v2 import (
     approval_manifest_digest,
     build_approval_commitment,
     build_approval_manifest_for_review,
+    semantic_record_hashes,
 )
 from cli_output import use_utf8_stdio
 from decision_policy import new_acceptance_errors
@@ -139,20 +140,29 @@ def prepare_approval(
     return candidate, commitment, []
 
 
-def acceptance_errors(state: dict[str, object], state_path: Path) -> list[dict[str, str]]:
+def acceptance_errors(state: dict[str, object], state_path: Path) -> list[dict[str, object]]:
     """2.1.2: a high-risk answer recorded as an accepted recommendation, however it got into state.json."""
     known = known_acceptances(state_path)
-    found = new_acceptance_errors({}, state, known or frozenset())
-    if not found:
-        return []
-    listing = ("; if these are records of an earlier JOEFLOW version, list them once with acceptance_baseline.py STATE_JSON "
-               "(it shows them; --write keeps the list)" if known is None and state.get("approval_history") else "")
-    for error in found:
-        error["message"] += (
-            ". It is already answered here: in an open_revision.py patch set resolution_mode USER_DECISION and "
-            "decision_authority USER_DECISION_REQUIRED on both the unknown and the decision, and the decision's "
-            "accepted_recommendation null" + listing)
+    found = new_acceptance_errors({}, state, known)
+    if known is None:
+        kept = approved_unchanged(state, found)
+        for error in found:
+            if error["decision"] in kept:
+                error["message"] += (". The user already approved this record as it stands: acceptance_baseline.py STATE_JSON "
+                                     "shows such records of an earlier version, and --write keeps them once")
     return found
+
+
+def approved_unchanged(state: dict[str, object], found: list[dict[str, object]]) -> set[str]:
+    """Decisions in `found` that, with their questions, are exactly as an earlier approved revision committed them."""
+    if not found:
+        return set()
+    now = semantic_record_hashes(state)
+    history = [entry["record_hashes"] for entry in state.get("approval_history") or []
+               if isinstance(entry, dict) and isinstance(entry.get("record_hashes"), dict)]
+    return {error["decision"] for error in found
+            if any(all(item in now and hashes.get(item) == now[item] for item in (error["decision"], *error["questions"]))
+                   for hashes in history)}
 
 
 def _approval_time(value: str) -> tuple[str | None, str | None]:

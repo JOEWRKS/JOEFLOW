@@ -133,39 +133,64 @@ def user_resolution(unknown: dict[str, Any], option_id: str, index: dict[str, di
     return mode, MODE_AUTHORITIES[mode]
 
 
-def new_acceptance_errors(before: dict[str, Any], candidate: dict[str, Any],
-                          known: frozenset[str] = frozenset()) -> list[dict[str, str]]:
-    """USER_ACCEPTED_RECOMMENDATION records this revision adds although their question needs the user's decision (2.1.2).
+def _needs_user_decision(unknown: dict[str, Any], index: dict[str, dict[str, Any]]) -> str | None:
+    """Why an answered question could not be an accepted recommendation, or None.
 
-    The builders refuse the mode; a patch written by hand reached state.json with it. Records that already carried
-    the mode in `before` are left alone, so states written by earlier versions stay valid and editable. At approval
-    there is no `before`: the decision IDs the project listed once (acceptance_baseline.py) come in as `known`.
+    Risk and confidence are read directly: attached evidence turns the derived authority into EVIDENCE_RESOLVABLE
+    and would hide them. A non-material detail may be accepted at any confidence, as in user_resolution.
+    """
+    mat = unknown.get("materiality")
+    if isinstance(mat, dict) and is_high_risk(mat):
+        return derivation_reason({**open_form(unknown), "evidence_refs": [], "required_authority_class": "INTENT"},
+                                 evidence_index=index)
+    if isinstance(mat, dict) and classify_materiality(mat) == "NON_MATERIAL":
+        return None
+    return None if recommendation_is_confirmation_ready(open_form(unknown)) else "its recommendation is not HIGH confidence"
+
+
+def new_acceptance_errors(before: dict[str, Any], candidate: dict[str, Any],
+                          known: dict[str, list[str]] | None = None) -> list[dict[str, Any]]:
+    """USER_ACCEPTED_RECOMMENDATION answers this revision adds although their question needs the user's decision (2.1.2).
+
+    The builders refuse the mode; a patch written by hand reached state.json with it. What is compared is the answer,
+    a (decision, question) pair: pairs `before` already carried are left alone, so states written by earlier versions
+    stay valid and editable, and a question added to an old decision is still checked. At approval there is no
+    `before`: the pairs the project listed once (acceptance_baseline.py) come in as `known`, {decision: [questions]}.
+    Only CURRENT decisions are read; a superseded or retired one decides nothing.
     """
     def accepted(state: dict[str, Any], group: str) -> dict[str, dict[str, Any]]:
-        records = (state.get("objects") or {}).get(group)
+        objects = state.get("objects")
+        records = objects.get(group) if isinstance(objects, dict) else None
         return {r["id"]: r for r in records if isinstance(r, dict) and isinstance(r.get("id"), str)
                 and r.get("resolution_mode") == "USER_ACCEPTED_RECOMMENDATION"} if isinstance(records, list) else {}
 
-    old = accepted(before, "decisions").keys() | accepted(before, "unknowns").keys()
+    def refs(decision: dict[str, Any]) -> list[str]:
+        value = decision.get("source_unknown_refs")
+        return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+    settled = {item: set(refs(record)) for item, record in accepted(before, "decisions").items()}
+    for item, questions in (known or {}).items():
+        settled.setdefault(item, set()).update(questions)
     unknowns, index = accepted(candidate, "unknowns"), evidence_index(candidate)
     errors = []
-    for position, decision in enumerate((candidate.get("objects") or {}).get("decisions") or []):
-        if not isinstance(decision, dict) or decision.get("status") != "CURRENT" \
-                or decision.get("resolution_mode") != "USER_ACCEPTED_RECOMMENDATION":
+    for decision_id, decision in accepted(candidate, "decisions").items():
+        if decision.get("status") != "CURRENT":
             continue
-        sources = [unknowns[ref] for ref in decision.get("source_unknown_refs") or [] if ref in unknowns]
-        if decision["id"] in known or decision["id"] in old and all(record["id"] in old for record in sources):
-            continue
-        reasons = [f"{record['id']}: {derivation_reason(open_form(record), evidence_index=index)}" for record in sources
-                   if open_authority(record, index) == "USER_DECISION_REQUIRED"]
-        if not reasons and isinstance(decision.get("materiality"), dict) and is_high_risk(decision["materiality"]):
+        reasons = [f"{ref}: {reason}" for ref in refs(decision)
+                   if ref in unknowns and ref not in settled.get(decision_id, ())
+                   and (reason := _needs_user_decision(unknowns[ref], index))]
+        if not reasons and decision_id not in settled and isinstance(decision.get("materiality"), dict) \
+                and is_high_risk(decision["materiality"]):
             reasons = ["the decision's own materiality is high risk"]
         if reasons:
             errors.append({
-                "code": "acceptance_needs_user_decision", "decision": decision["id"], "path": f"objects.decisions[{position}].resolution_mode",
-                "message": f"{decision['id']} is recorded as USER_ACCEPTED_RECOMMENDATION, but its question needs the user's own "
-                           f"decision ({'; '.join(reasons)}). Record the answer with new_records.py resolve UNK --option OPT "
-                           "--words \"<the user's words>\", which writes USER_DECISION and keeps that the recommendation was chosen",
+                "code": "acceptance_needs_user_decision", "decision": decision_id, "questions": refs(decision),
+                "path": f"objects.decisions[{candidate['objects']['decisions'].index(decision)}].resolution_mode",
+                "message": f"{decision_id} is recorded as USER_ACCEPTED_RECOMMENDATION, but its question needs the user's own "
+                           f"decision ({'; '.join(reasons)}). On {', '.join([decision_id, *refs(decision)])} set resolution_mode "
+                           "USER_DECISION and decision_authority USER_DECISION_REQUIRED, and on the decision set "
+                           "accepted_recommendation null, all in one open_revision.py patch; the summary keeps that the "
+                           "recommendation was chosen (a question still OPEN is answered with new_records.py resolve instead)",
             })
     return errors
 

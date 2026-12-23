@@ -109,12 +109,15 @@ def append_approval(state_path: str | os.PathLike[str], entry: dict[str, object]
     return write_project(state_path, project)
 
 
-def known_acceptances(state_path: str | os.PathLike[str]) -> frozenset[str] | None:
-    """Decision IDs the project listed once with acceptance_baseline.py, or None when it has no list."""
+def known_acceptances(state_path: str | os.PathLike[str]) -> dict[str, list[str]] | None:
+    """{decision ID: its question IDs} the project listed once with acceptance_baseline.py, or None without a list."""
     project = read_project(state_path)
     listed = project.get("acceptance_baseline") if isinstance(project, dict) else None
-    ids = listed.get("decisions") if isinstance(listed, dict) else None
-    return frozenset(item for item in ids if isinstance(item, str)) if isinstance(ids, list) else None
+    if not isinstance(listed, dict):
+        return None
+    decisions = listed.get("decisions")
+    return {key: [item for item in value if isinstance(item, str)] for key, value in decisions.items()
+            if isinstance(value, list)} if isinstance(decisions, dict) else {}
 
 
 def append_code_ahead(state_path: str | os.PathLike[str], entry: dict[str, object]) -> Path:
