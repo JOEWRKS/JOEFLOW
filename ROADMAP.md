@@ -5,7 +5,7 @@
 남은 것:
 
 - U2-9 가벼운 FREEZE의 다음 단계 — 계약을 바꿔야 해서 사용자 결정 대기. 실제 사용에서 부담이 확인될 때 다시 본다.
-- GitHub 이슈 1번(JF-FB-003·004) — 근거는 [evals/jf-fb-closure-20261221/report.md](evals/jf-fb-closure-20261221/report.md). 이슈 갱신은 사용자 승인 뒤.
+- JF-FB-003 조건·분기 보존 — 규칙은 있고 예방 효과는 미확인이라 [GitHub 이슈 1번](https://github.com/JOEWRKS/JOEFLOW/issues/1)에 열어 둔다. 큰 명세에서 오류가 다시 나오면 그 자료로 다시 본다. JF-FB-004·005는 정리됨(2026-12-24). 근거는 [evals/jf-fb-closure-20261221/report.md](evals/jf-fb-closure-20261221/report.md).
 
 상태어: not started · in progress · verification pending · complete · deferred
 
