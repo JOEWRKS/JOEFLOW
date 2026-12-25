@@ -2,6 +2,16 @@
 
 프로그램 릴리스 기록입니다. State, schema, action contract, semantic-review 같은 런타임 identity는 프로그램 버전과 별도로 호환성을 관리합니다.
 
+## 2.2.0 — 2026-12-25
+
+게시: 사용자 승인("게시하고", 2026-12-25) 뒤 태그 v2.2.0과 GitHub Release. 릴리스 노트 [release-notes-v2.2.0.md](evals/v2.2.0-release-20261225/release-notes-v2.2.0.md). 개인 설치 갱신은 이 승인에 들어 있지 않습니다.
+
+- **가벼운 길이 새 기획의 기본.** `SKILL.md`가 한 페이지로 줄고, 결과물은 `PLAN.md` 하나입니다. 규칙마다 `[주인 Q1]`·`[맡김 Q2]`·`[기획]`으로 누가 정했는지 적습니다. `state.json`이 있거나 구현 계약이 필요하면 전체 길([full-route.md](skills/joewrks-product-definition/references/full-route.md))로 갑니다.
+- **`check_light_plan.py`.** 출처 없는 규칙을 찾고, 승인 요청에 보여 줄 규칙 번호를 말하고, 빠진 번호가 있으면 승인 기록을 거부합니다. 승인 뒤 바뀐 기획서도 찾습니다. 시험 `tests/test_light_route.py`.
+- **전체 길.** 주인이 맡긴 결정에서 기획자가 고른 값을 따로 적게 했습니다(`new_records.py`, `freeze_checks.py`, `check_approval.py`). 워크플로 문서를 승인 앞과 뒤 둘로 나눠 필요한 쪽만 읽습니다. 이 변경은 자체 시험만 했고 행동 시험은 하지 않았습니다.
+- **시험.** 합성 과제 1개, Opus 5.6: 기획 토큰 평균 44,835(2.1.2 약 172,000), 확정 전 승인 3/3, 두 채점자가 함께 짚은 빠진 규칙 0. 구현 확인은 14/14 두 번과 13/14 한 번으로 "3회 모두 만점" 기준에 **미달**했습니다. 이유와 한계는 [시험 요약](evals/v2.2.0-release-20261225/trial-summary.md)에 있습니다.
+- State 0.2.0, 바인딩 계약, 고정 모듈은 바꾸지 않았습니다.
+
 ## 2.1.2 — 2026-12-23
 
 게시: 사용자 승인("게시·설치", 2026-12-23) 뒤 태그 v2.1.2, GitHub Release, 개인 설치 overlay 갱신([install_2_1_2.py](evals/v2.1.2-release-20261223/install_2_1_2.py), 기록 `evals/v2.1.2-release-20261223/install-receipt.md`는 설치 뒤 작성). 릴리스 노트 [release-notes-v2.1.2.md](evals/v2.1.2-release-20261223/release-notes-v2.1.2.md). 게시 전에 다른 모델(Codex, gpt-6.3-astra)의 반박 검토를 1회 받아 지적 6개를 재현하고 5개를 고쳤습니다. 고친 뒤의 코드는 다시 검토받지 않았습니다.

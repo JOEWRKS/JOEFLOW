@@ -360,6 +360,8 @@ def _decided_keys(state: dict[str, Any]) -> set[tuple[str, str]]:
         if decision.get("status") != "CURRENT" or decision.get("decided_by") not in USER_BACKED:
             continue
         texts.append(decision.get("statement") or "")
+        if delegating_answer(state, decision):
+            texts += [item.get("statement") or "" for item in decision.get("agent_proposed_defaults") or [] if is_delegated(item)]
         for ref in decision.get("source_unknown_refs") or []:
             unknown = unknowns.get(ref) or {}
             texts.append(unknown.get("resolution_summary") or "")
@@ -397,6 +399,8 @@ def material_default_findings(state: dict[str, Any]) -> tuple[list[dict[str, Any
         for item in decision.get("agent_proposed_defaults") or []:
             if not isinstance(item, dict):
                 continue
+            if is_delegated(item) and delegating_answer(state, decision):
+                continue  # the user handed this very value over; the approval request shows it
             named = [shown for _, sentence in _sentences(f"{item.get('label', '')}: {item.get('statement', '')}")
                      for _, _, shown in parameters(sentence)]
             if named:
@@ -640,6 +644,28 @@ def agent_details_in(statement: str, defaults: list[dict[str, Any]], user_texts:
     return sorted(leaked)
 
 
+DELEGATED_PREFIX = "DELEGATED: "
+# the user left the question to the agent; the phrase must come from the recorded answer, not from the agent's label
+DELEGATING_WORDS = re.compile(
+    r"알아서|맡길|맡긴|맡겨|맡김|맡깁|위임|(?:편한|좋은|적당한)\s*(?:대로|쪽으로)\s*(?:정해|해\s*주)"
+    r"|\b(?:you (?:decide|choose|pick)|up to you|your call|leave (?:it|that|this) to you|whatever you think)\b", re.I)
+
+
+def is_delegated(item: Any) -> bool:
+    """An agent_proposed_defaults entry for a question the user explicitly left to the agent (label prefix DELEGATED:)."""
+    return isinstance(item, dict) and str(item.get("label", "")).startswith(DELEGATED_PREFIX)
+
+
+def delegating_answer(state: dict[str, Any], decision: dict[str, Any]) -> str | None:
+    """The recorded answer behind `decision` in which the user left the question to the agent, or None."""
+    unknowns = {u.get("id"): u for u in _records(state, "unknowns")}
+    for ref in decision.get("source_unknown_refs") or []:
+        summary = (unknowns.get(ref) or {}).get("resolution_summary") or ""
+        if DELEGATING_WORDS.search(summary):
+            return summary
+    return None
+
+
 def _user_texts(state: dict[str, Any], decision: dict[str, Any]) -> list[str]:
     texts: list[str] = []
     unknowns = {u.get("id"): u for u in _records(state, "unknowns")}
@@ -655,7 +681,7 @@ def _user_texts(state: dict[str, Any], decision: dict[str, Any]) -> list[str]:
 def agent_detail_findings(state: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     findings, read = [], 0
     for decision in _records(state, "decisions"):
-        defaults = decision.get("agent_proposed_defaults")
+        defaults = [item for item in decision.get("agent_proposed_defaults") or [] if not is_delegated(item)]
         if not defaults or decision.get("status") in INACTIVE:
             continue
         read += 1

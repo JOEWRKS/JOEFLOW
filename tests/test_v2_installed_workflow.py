@@ -354,7 +354,7 @@ class InstalledV2WorkflowContractTest(unittest.TestCase):
         self.assertIsNotNone(report_spec)
 
     def test_skill_default_template_is_v020(self):
-        skill = (PACKAGE_ROOT / "SKILL.md").read_text(encoding="utf-8")
+        skill = (PACKAGE_ROOT / "references" / "full-route.md").read_text(encoding="utf-8")
         template = json.loads(
             (PACKAGE_ROOT / "templates" / "state-v0.2.0.example.json").read_text(
                 encoding="utf-8"
@@ -380,7 +380,7 @@ class InstalledV2WorkflowContractTest(unittest.TestCase):
         self.assertNotIn("approved_at", template["approval"])
 
     def test_skill_keeps_legacy_dispatch_explicit(self):
-        skill = (PACKAGE_ROOT / "SKILL.md").read_text(encoding="utf-8")
+        skill = (PACKAGE_ROOT / "references" / "full-route.md").read_text(encoding="utf-8")
 
         for required_text in (
             "LEGACY_0_1_2_1_COMPATIBILITY_PRESERVED",
@@ -397,6 +397,7 @@ class InstalledV2WorkflowContractTest(unittest.TestCase):
         workflow_path = PACKAGE_ROOT / "references" / "workflow-v0.2.0.md"
         self.assertTrue(workflow_path.is_file(), workflow_path)
         workflow = workflow_path.read_text(encoding="utf-8")
+        workflow += (PACKAGE_ROOT / "references" / "workflow-after-approval-v0.2.0.md").read_text(encoding="utf-8")
 
         korean = "찾기 → 애매한 것 정하기 → 기준 고정 → 사용자 승인 → 구현 전달 → 구현 검증"
         internal = "DISCOVER → CLOSE → FREEZE → APPROVE → HANDOFF → VERIFY"

@@ -90,11 +90,24 @@ def _agent_default(text: str) -> dict[str, str]:
     return {"label": label.strip(), "statement": statement.strip()}
 
 
+def _delegated(text: str) -> dict[str, str]:
+    """LABEL=STATEMENT: what you chose for a question the user left to you; it may carry a money/state value."""
+    from freeze_checks import DELEGATED_PREFIX
+    label, sep, statement = text.partition("=")
+    if not sep or not label.strip() or not statement.strip():
+        raise argparse.ArgumentTypeError(f"--delegated takes LABEL=STATEMENT; got {text!r}")
+    return {"label": DELEGATED_PREFIX + label.strip(), "statement": statement.strip()}
+
+
 def _bind_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--agent-default", action="append", type=_agent_default, metavar="LABEL=STATEMENT",
                         help="a detail you (the agent) proposed inside the user's decision, e.g. 'close=바깥 탭으로 닫힘'; "
                              "stored in the decision's agent_proposed_defaults and listed apart in the Approval Manifest "
                              "(the user's approval confirms it). Money/state values are refused: ask them (repeat)")
+    parser.add_argument("--delegated", action="append", type=_delegated, dest="agent_default", metavar="LABEL=STATEMENT",
+                        help="what you chose for a question the user explicitly left to you ('알아서 정해 주세요'), money and "
+                             "deadlines included; the recorded answer must hold those words, and the approval request "
+                             "shows the item one by one (repeat)")
     parser.add_argument("--bind", action="append", default=[], metavar="CELL",
                         help="coverage cell that also binds the decision, e.g. coverage[REQ-001].cells.boundary "
                              "(the report offers the cells of the surfaces' requirements) (repeat)")
@@ -397,8 +410,9 @@ def build_records(args: argparse.Namespace, index: dict[str, dict[str, object]] 
     if args.decision_affects:
         decision["affects"] = sorted(set(args.decision_affects))
     if args.agent_default:
-        from freeze_checks import agent_details_in
-        leaked = agent_details_in(decision["statement"], args.agent_default,
+        from freeze_checks import agent_details_in, is_delegated
+        state_builders.require_delegating_words(args.agent_default, args.summary or "")
+        leaked = agent_details_in(decision["statement"], [item for item in args.agent_default if not is_delegated(item)],
                                   [args.summary or "", args.question]
                                   + [text for item in args.option for text in (item.get("statement", ""), item.get("consequence", ""))])
         if leaked:

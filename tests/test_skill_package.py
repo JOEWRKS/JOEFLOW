@@ -21,7 +21,7 @@ class SkillPackageTest(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         metadata = (SKILL / "agents" / "openai.yaml").read_text(encoding="utf-8")
 
-        self.assertEqual(version, "2.1.2")
+        self.assertEqual(version, "2.2.0")
         self.assertIn(f"v{version}", readme)
         self.assertIn(f"| 프로그램 릴리스 | `v{version}` |", architecture)
         self.assertIn(
@@ -44,7 +44,7 @@ class SkillPackageTest(unittest.TestCase):
         for language_marker in (
             "[English](#english) | [한국어](#korean)",
             '<a name="english"></a>', '<a name="korean"></a>',
-            "Program version: **`v2.1.2`**",
+            "Program version: **`v2.2.0`**",
             "Runtime skill/package ID: **`joewrks-product-definition`**",
             "Authoritative source: **`product-definition/<project-slug>/state.json`**",
             "[Current V2 workflow](skills/joewrks-product-definition/references/workflow-v0.2.0.md)",
@@ -81,7 +81,8 @@ class SkillPackageTest(unittest.TestCase):
             "references/grill-packs/destructive-action.json",
             "scripts/discovery_v2.py", "scripts/build_discovery_baseline.py", "scripts/cli_output.py",
             "scripts/record_approval.py", "scripts/approval_status.py", "scripts/check_approval.py", "scripts/acceptance_baseline.py",
-            "scripts/project_pin.py", "scripts/joeflow_version.py", "VERSION",
+            "scripts/check_light_plan.py", "references/full-route.md",
+            "references/workflow-after-approval-v0.2.0.md", "scripts/project_pin.py", "scripts/joeflow_version.py", "VERSION",
             "scripts/binding_diagnostics.py", "scripts/explain_state_errors.py",
             "scripts/revision_v2.py", "scripts/open_revision.py", "scripts/refresh_bindings.py",
             "scripts/record_builders.py", "scripts/new_records.py", "scripts/supersede_records.py", "scripts/projection_check.py",
@@ -106,8 +107,9 @@ class SkillPackageTest(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_v1_human_delivery_contract_is_declared(self):
-        skill_text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-        workflow_text = (SKILL / "references" / "workflow-v0.2.0.md").read_text(encoding="utf-8")
+        skill_text = (SKILL / "references" / "full-route.md").read_text(encoding="utf-8")
+        workflow_text = "".join((SKILL / "references" / name).read_text(encoding="utf-8")
+                                for name in ("workflow-v0.2.0.md", "workflow-after-approval-v0.2.0.md"))
         for required in ("MASTER_PLANNING_SPEC.md", "planning-review-core.html"):
             self.assertIn(required, skill_text)
             self.assertIn(required, workflow_text)

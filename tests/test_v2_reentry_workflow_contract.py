@@ -6,8 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_ROOT = ROOT / "skills" / "joewrks-product-definition"
-SKILL_PATH = SKILL_ROOT / "SKILL.md"
-WORKFLOW_PATH = SKILL_ROOT / "references" / "workflow-v0.2.0.md"
+SKILL_PATH = SKILL_ROOT / "references" / "full-route.md"
+WORKFLOW_PATH = SKILL_ROOT / "references" / "workflow-after-approval-v0.2.0.md"
 REENTRY_WORKFLOW_PATH = SKILL_ROOT / "references" / "reentry-workflow-v0.2.0.md"
 REENTRY_EVENT_SCHEMA_PATH = (
     SKILL_ROOT / "downstream_v2" / "schemas" / "reentry-event.schema.json"
@@ -307,7 +307,7 @@ class V2ReentryWorkflowContractTest(unittest.TestCase):
         workflow_route = section(self.workflow, "## Re-enter only the affected scope")
         route = section(self.reentry, "## Route A — clear authority, incorrect implementation")
         self.assertIn(
-            "[reentry-workflow-v0.2.0.md](references/reentry-workflow-v0.2.0.md)",
+            "[reentry-workflow-v0.2.0.md](reentry-workflow-v0.2.0.md)",
             self.skill,
         )
         self.assertIn("implementation correction required", skill_route)

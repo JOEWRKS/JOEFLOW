@@ -4,7 +4,7 @@
 
 ## 1. 설치
 
-**Codex — 일반 복사.** README의 [설치 블록](../README.md#4-usage)을 **빈 폴더에서** 그대로 실행합니다. 블록은 태그 `v2.1.2`을 받아 설치합니다(다른 버전은 태그만 바꿉니다). 이미 설치돼 있거나 `git clone`이 실패하면(예: 그 폴더에 `JOEFLOW`가 이미 있음) 아무것도 복사하지 않고 멈춥니다. 설치 위치는 `$env:CODEX_HOME`이 있으면 `$env:CODEX_HOME\skills\joewrks-product-definition`, 없으면 `~\.codex\skills\joewrks-product-definition`입니다.
+**Codex — 일반 복사.** README의 [설치 블록](../README.md#4-usage)을 **빈 폴더에서** 그대로 실행합니다. 블록은 태그 `v2.2.0`을 받아 설치합니다(다른 버전은 태그만 바꿉니다). 이미 설치돼 있거나 `git clone`이 실패하면(예: 그 폴더에 `JOEFLOW`가 이미 있음) 아무것도 복사하지 않고 멈춥니다. 설치 위치는 `$env:CODEX_HOME`이 있으면 `$env:CODEX_HOME\skills\joewrks-product-definition`, 없으면 `~\.codex\skills\joewrks-product-definition`입니다.
 
 **Codex — 오버레이 설치(개인용).** 저장소 관리자의 Codex 설치본을 버전마다 갱신하는 스크립트입니다. 다른 사람은 쓰지 마세요. 동작은 코드 기준으로 이렇습니다.
 
@@ -16,17 +16,27 @@
 python -B evals/v2.1.2-release-20261223/install_2_1_2.py <2.1.2 릴리스 커밋>
 ```
 
+2.2.0은 `SKILL.md`를 새로 써서 이 방식(바뀐 줄만 덧대기)이 맞지 않습니다. 2.2.0용 오버레이 스크립트는 아직 없습니다.
+
 **Claude Code.** 이 일을 하는 스크립트는 없습니다. 깨끗한 clone을 하나 두고, Claude Code 스킬 폴더에서 저장소의 스킬 폴더로 junction(링크)을 만듭니다.
 
 ```powershell
-git clone --branch v2.1.2 https://github.com/JOEWRKS/JOEFLOW.git $HOME\src\JOEFLOW
+git clone --branch v2.2.0 https://github.com/JOEWRKS/JOEFLOW.git $HOME\src\JOEFLOW
 New-Item -ItemType Directory -Force $HOME\.claude\skills | Out-Null
 New-Item -ItemType Junction -Path $HOME\.claude\skills\joewrks-product-definition -Target $HOME\src\JOEFLOW\skills\joewrks-product-definition
 ```
 
 ## 2. 첫 실행
 
-새 대화에서 README의 [예시 요청](../README.md#example-request)을 붙여 넣습니다(Codex는 `$joewrks-product-definition`, Claude Code는 스킬 이름 `joewrks-product-definition`으로 부릅니다). JOEFLOW는 근거를 먼저 조사하고, 근거로 정할 수 없는 중요한 결정만 한 번에 하나씩 묻습니다. 승인 전에는 구현을 시작하지 않습니다.
+새 대화에서 README의 [예시 요청](../README.md#example-request)을 붙여 넣습니다(Codex는 `$joewrks-product-definition`, Claude Code는 스킬 이름 `joewrks-product-definition`으로 부릅니다). JOEFLOW는 근거를 먼저 조사하고, 근거로 정할 수 없는 중요한 결정만 묻습니다. 승인 전에는 구현을 시작하지 않습니다.
+
+새 기획은 가벼운 길로 갑니다. 질문을 한 번에 모아 묻고, `product-definition/<project-slug>/PLAN.md` 하나를 쓰고, 기획자가 정한 규칙을 모두 보여 준 뒤 승인을 받습니다. 검사는 이 명령 하나입니다.
+
+```powershell
+python <skill>/scripts/check_light_plan.py product-definition/<project-slug>/PLAN.md
+```
+
+`state.json`이 이미 있거나 구현 계약이 필요하면 전체 길로 가며, 아래 3~5절은 전체 길의 명령입니다.
 
 ## 3. 검증
 

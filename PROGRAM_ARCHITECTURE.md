@@ -10,10 +10,11 @@
 | 항목 | 값 |
 | --- | --- |
 | 프로그램 이름 | `JOEFLOW` |
-| 프로그램 릴리스 | `v2.1.2` |
+| 프로그램 릴리스 | `v2.2.0` |
 | 저장소 | `JOEWRKS/JOEFLOW` |
 | 런타임 skill/package ID | `joewrks-product-definition` |
 | canonical Product Definition authority | `product-definition/<project-slug>/state.json` |
+| 가벼운 길의 기준 문서(새 기획 기본) | `product-definition/<project-slug>/PLAN.md` |
 | 현재 Product Definition 상태 계약 | `0.2.0` |
 | 현재 downstream authority 계약 | `joewrks.action-conformance/2.1` |
 | 현재 semantic-review 경계 | `joewrks.semantic-review/2.1` / reliability `NOT_MEASURED` |
@@ -34,7 +35,7 @@ SEMANTIC_REVIEW_V2_RELIABILITY_NOT_MEASURED
 - 현재 V2 semantic-review 경계: `joewrks.semantic-review/2.1` / reliability `NOT_MEASURED`
 - 과거 호환성: 상태 `0.1.2.1`, `joewrks.action-conformance/1.0`, `joewrks.semantic-review/1.0`, v0.4.3 evidence
 - 계약 버전: 상호 독립 관리
-- 이 기준선의 전체 프로그램 릴리스: `v2.1.2`
+- 이 기준선의 전체 프로그램 릴리스: `v2.2.0`
 
 ## 2. 설계 목적
 
@@ -240,7 +241,8 @@ evals/                              # run records; dated folders per release, ar
 ├─ atelier-postmortem-20261213/     # 2.1.0 postmortem-defect record and behaviour trial
 ├─ v2.1.0-release-20261220/         # 2.1.0 release notes and personal overlay installer
 ├─ v2.1.1-release-20261221/         # 2.1.1 release notes and personal overlay installer
-└─ v2.1.2-release-20261223/         # 2.1.2 release notes and personal overlay installer
+├─ v2.1.2-release-20261223/         # 2.1.2 release notes and personal overlay installer
+└─ v2.2.0-release-20261225/         # 2.2.0 release notes and light-route trial summary
 tests/                              # unittest suite and fixtures
 ```
 
@@ -274,6 +276,7 @@ tests/                              # unittest suite and fixtures
 - **v2.0.0** — 저장소 정리(무참조 기록 16개 보관 이동, 1개 삭제, 홈 경로 가림), `SECURITY.md`, `docs/QUICKSTART.md`, README 축약; 스킬 폴더는 `VERSION` 한 파일 외에 1.7.3과 바이트 동일, State 0.2.0·고정 모듈·바인딩 계약 변경 없음
 - **v2.0.1** (후보) — 2.0.0 시험 결함 수정: 빈 템플릿에서 시작한 첫 기획이 `open_revision.py --status READY_FOR_REVIEW`에서 discovery baseline을 세워 state.json 손수정 없이 검토에 도달, `new_records.py question`의 `--evidence` 선택화, first-plan-guide·QUICKSTART·README 설치 블록 보완; State 0.2.0·고정 모듈·바인딩 계약 변경 없음
 - **v2.0.2** — ATELIER 실사용 마찰 A·B·C·D·G: 기존 질문 닫기(`resolve`, 묶음 수락, `--grouped`), 토폴로지 생애주기(OPEN 템플릿, `topology-on/-off`, `grill_profile` 패치 키), 빌더·검증기 파생 통일(`decision_policy.py`), 표면 닫기(`requirement --from-decisions`), 실제 조건을 말하는 오류 문구; State 0.2.0·보호 모듈·바인딩 계약 변경 없음
+- **v2.2.0** — 새 기획의 기본을 가벼운 길로: `SKILL.md` 한 페이지, `PLAN.md` 하나, `check_light_plan.py`. 전체 길은 `references/full-route.md`와 둘로 나눈 워크플로로 이동, 맡긴 결정의 기록 보강; State 0.2.0·바인딩 계약·고정 모듈 변경 없음.
 - **v2.1.2** — 위험하거나 확신이 높지 않은 질문을 추천안 수락으로 적은 기록을 새 리비전과 승인에서 거부(`acceptance_needs_user_decision`), 옛 기록을 한 번 남기는 `acceptance_baseline.py`; State 0.2.0·바인딩 계약·고정 모듈 변경 없음.
 - **v2.1.1** — 시험 프로젝트 감사 결함 2개: FREEZE `stale_references`(현재 문장이 대체된 ID를 부름, `text_to_reread`), `delegations`(행동 수량을 디자인에 맡기며 지킬 것이 없음), MASTER_PLANNING_SPEC `<!-- JOEFLOW:DELEGATIONS -->` 블록.
 - **v2.1.0** — 실제 프로젝트 사후 검토 결함 7개: FREEZE 일관성 검사(`freeze_checks.py`: 상태–흐름 모순, 사용자가 정하지 않은 돈·상태 기본값), 결정의 `agent_proposed_defaults`, `user-decision --state` 표면 연결, Git Bash 경로 복구, 투영 갱신(`restating_lines`, 승인 이력 줄, `render_check.py`), `refine`, 증명하지 않는 것의 출력; State 0.2.0·바인딩 계약 identity 변경 없음, 보호 코어(스키마·`state_validation_v2.py`·`approval_v2.py`) 고정 해시 갱신

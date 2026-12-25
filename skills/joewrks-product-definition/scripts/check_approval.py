@@ -15,6 +15,7 @@ from pathlib import Path
 
 from approval_v2 import compute_approval_manifest
 from cli_output import use_utf8_stdio
+from freeze_checks import delegating_answer, is_delegated
 from project_pin import schema_message, version_report
 from record_approval import OBSERVED, _approval_time, acceptance_errors, add_provenance_arguments, prepare_approval, provenance_errors
 
@@ -26,13 +27,29 @@ def present_to_user(state: dict[str, object]) -> dict[str, object]:
     added_or_changed = {row["id"] for name in ("added", "changed") for row in manifest[name]}
     refinements = [{"id": d.get("id"), "statement": d.get("statement")} for d in objects.get("decisions") or []
                    if isinstance(d, dict) and d.get("decision_type") == "VISUAL_REFINEMENT" and d.get("id") in added_or_changed]
+    proposed, delegated = [], []
+    for row in manifest.get("agent_proposed_defaults", []):
+        for target, wanted in ((proposed, False), (delegated, True)):
+            items = [item for item in row["defaults"] if is_delegated(item) is wanted]
+            if items:
+                target.append({"decision": row["decision"], "defaults": items})
+    unmarked = [{"id": d.get("id"), "statement": d.get("statement"), "answer": answer}
+                for d in objects.get("decisions") or []
+                if isinstance(d, dict) and d.get("status") == "CURRENT" and d.get("id") in added_or_changed
+                and not any(is_delegated(item) for item in d.get("agent_proposed_defaults") or [])
+                and (answer := delegating_answer(state, d))]
     shown = {
-        "agent_proposed_defaults": manifest.get("agent_proposed_defaults", []),
+        "delegated_to_agent": delegated,
+        "left_to_agent_but_recorded_as_the_users": unmarked,
+        "agent_proposed_defaults": proposed,
         "visual_refinements": refinements,
         "high_risk_decisions_in_this_revision": [row for row in manifest["high_risk_decisions"]
                                                  if row.get("id") in added_or_changed],
         "high_risk_decisions_total": len(manifest["high_risk_decisions"]),
-        "how": ("list each agent-proposed default under its decision as 'agent proposal, confirmed by your approval', "
+        "how": ("list every delegated_to_agent item one by one as 'you left this to me, I chose …', money, places, "
+                "eligibility and order first; a decision under left_to_agent_but_recorded_as_the_users needs --delegated "
+                "in the record, and is shown the same way; "
+                "list each agent-proposed default under its decision as 'agent proposal, confirmed by your approval', "
                 "and the visual refinements as one batch, in the message that asks for approval"),
     }
     return shown

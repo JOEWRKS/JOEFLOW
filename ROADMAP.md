@@ -1,9 +1,10 @@
 # JOEFLOW 로드맵
 
-현재(2026-12-23): 게시판은 2.1.2이고, 진행 중인 필수 항목은 없다. 판별 내용은 [CHANGELOG](CHANGELOG.md)에 있다.
+현재(2026-12-25): 게시판은 2.2.0이고, 진행 중인 필수 항목은 없다. 판별 내용은 [CHANGELOG](CHANGELOG.md)에 있다.
 
 남은 것:
 
+- 가벼운 길(2.2.0)의 알려진 약점 — 기획자의 규칙을 주인 것으로 적은 경우와 두 가지로 읽히는 문장은 검사가 잡지 못한다. JOEDESIGN·JOENESS가 `PLAN.md`를 직접 읽지 않는다. 근거는 [시험 요약](evals/v2.2.0-release-20261225/trial-summary.md).
 - U2-9 가벼운 FREEZE의 다음 단계 — 계약을 바꿔야 해서 사용자 결정 대기. 실제 사용에서 부담이 확인될 때 다시 본다.
 - JF-FB-003 조건·분기 보존 — 규칙은 있고 예방 효과는 미확인이라 [GitHub 이슈 1번](https://github.com/JOEWRKS/JOEFLOW/issues/1)에 열어 둔다. 큰 명세에서 오류가 다시 나오면 그 자료로 다시 본다. JF-FB-004·005는 정리됨(2026-12-24). 근거는 [evals/jf-fb-closure-20261221/report.md](evals/jf-fb-closure-20261221/report.md).
 

@@ -271,8 +271,9 @@ def resolve_one(change: Change, unknown_id: str, option_id: str, *, words: str |
                 "affects": sorted(set(decision_affects)) if decision_affects else list(unknown["affects"]),
                 "decided_by": "USER", "accepted_recommendation": acceptance}
     if agent_defaults:
-        from freeze_checks import agent_details_in  # local: freeze_checks reads no builder
-        leaked = agent_details_in(decision["statement"], agent_defaults,
+        from freeze_checks import agent_details_in, is_delegated  # local: freeze_checks reads no builder
+        require_delegating_words(agent_defaults, unknown.get("resolution_summary") or "")
+        leaked = agent_details_in(decision["statement"], [item for item in agent_defaults if not is_delegated(item)],
                                   [words or "", summary or "", unknown.get("question", "")]
                                   + [text for item in unknown["options"] for text in (item.get("statement", ""), item.get("consequence", ""))])
         if leaked:
@@ -675,6 +676,15 @@ def edit(change: Change, args: Any) -> None:
 
 
 # ---------------------------------------------------------------- refine (visual refinement, 2.0.3)
+
+def require_delegating_words(defaults: list[dict[str, str]], answer: str) -> None:
+    """Refuse a --delegated item when the recorded answer does not say the user left the question to the agent."""
+    from freeze_checks import DELEGATED_PREFIX, DELEGATING_WORDS, is_delegated
+    labels = [item["label"].removeprefix(DELEGATED_PREFIX) for item in defaults if is_delegated(item)]
+    if labels and not DELEGATING_WORDS.search(answer):
+        raise PolicyError(f"--delegated {labels}: the recorded answer does not say the user left it to you; put the user's "
+                          "own words in it, or ask the question")
+
 
 def money_state_parameters(*texts: str) -> list[str]:
     """Money/state parameters (freeze_checks.parameters) named in the texts: these are never agent defaults."""
